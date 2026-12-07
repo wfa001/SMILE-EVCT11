@@ -17,6 +17,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import AuthenticationError, PortalConnectionError
+from .discovery import coordinators
 from .const import DOMAIN
 from .coordinator import AlphaESSWallboxCoordinator
 from .schedule import schedule_supported
@@ -26,16 +27,15 @@ from .entity import AlphaESSWallboxEntity, time_period, time_period_selected, ti
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: AlphaESSWallboxCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(
-        [
-            AlphaESSInstallerControlSwitch(coordinator, entry),
-            AlphaESSGunLineSelfLockSwitch(coordinator, entry),
-            AlphaESSSmartModeSwitch(coordinator, entry),
-            *(AlphaESSTimePeriodSwitch(coordinator, entry, index) for index in range(3)),
-        ]
-    )
-
+    for coordinator in coordinators(hass.data[DOMAIN][entry.entry_id]):
+        async_add_entities(
+            [
+                AlphaESSInstallerControlSwitch(coordinator, entry),
+                AlphaESSGunLineSelfLockSwitch(coordinator, entry),
+                AlphaESSSmartModeSwitch(coordinator, entry),
+                *(AlphaESSTimePeriodSwitch(coordinator, entry, index) for index in range(3)),
+            ]
+        )
 
 class AlphaESSInstallerControlSwitch(AlphaESSWallboxEntity, SwitchEntity):
     """Allow or deny installer control as exposed by the AlphaESS app."""

@@ -20,6 +20,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.restore_state import ExtraStoredData, RestoreEntity
 from homeassistant.util import dt as dt_util
 
+from .discovery import coordinators
 from .const import DOMAIN
 from .coordinator import AlphaESSWallboxCoordinator
 from .wallbox_diagnosis import coordinator_diagnosis
@@ -64,34 +65,33 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
     """Set up wallbox sensors."""
-    coordinator: AlphaESSWallboxCoordinator = hass.data[DOMAIN][entry.entry_id]
-    sensors = [
-        AlphaESSWallboxStatusSensor(coordinator, entry),
-        AlphaESSBridgeConnectionSensor(coordinator, entry),
-        AlphaESSChargeCommandSensor(coordinator, entry),
-        AlphaESSWallboxDiagnosisSensor(coordinator, entry),
-        AlphaESSWallboxPowerSensor(coordinator, entry),
-        AlphaESSYesNoSensor(coordinator, entry, "Fahrzeug angeschlossen", "vehicle_connected"),
-        AlphaESSYesNoSensor(coordinator, entry, "Ladestecker verriegelt", "gun_locked"),
-        AlphaESSWallboxDailyEnergySensor(coordinator, entry),
-        AlphaESSWallboxModeSensor(coordinator, entry),
-        AlphaESSWallboxGenerationSensor(coordinator, entry),
-        AlphaESSWallboxInformationSensor(coordinator, entry, "Serialnummer", "sn"),
-        AlphaESSWallboxInformationSensor(coordinator, entry, "Modell", "model"),
-        AlphaESSHardwarePhaseSensor(coordinator, entry),
-        AlphaESSWallboxInformationSensor(
-            coordinator, entry, "Startleistung", "startUpPower", UnitOfPower.WATT
-        ),
-        AlphaESSWallboxInformationSensor(coordinator, entry, "Software", "softwareVersion"),
-        AlphaESSWallboxInformationSensor(coordinator, entry, "Hardware", "hardwareVersion"),
-    ]
-    if coordinator.api.wallbox_generation(coordinator.data) != "g1T":
-        sensors.extend((
-            AlphaESSWallboxEnergySensor(coordinator, entry, "Aktuelle / letzte Ladesitzung", "lastChargingAmount", "last_energy"),
-            AlphaESSWallboxLastChargeSensor(coordinator, entry),
-        ))
-    async_add_entities(sensors)
-
+    for coordinator in coordinators(hass.data[DOMAIN][entry.entry_id]):
+        sensors = [
+            AlphaESSWallboxStatusSensor(coordinator, entry),
+            AlphaESSBridgeConnectionSensor(coordinator, entry),
+            AlphaESSChargeCommandSensor(coordinator, entry),
+            AlphaESSWallboxDiagnosisSensor(coordinator, entry),
+            AlphaESSWallboxPowerSensor(coordinator, entry),
+            AlphaESSYesNoSensor(coordinator, entry, "Fahrzeug angeschlossen", "vehicle_connected"),
+            AlphaESSYesNoSensor(coordinator, entry, "Ladestecker verriegelt", "gun_locked"),
+            AlphaESSWallboxDailyEnergySensor(coordinator, entry),
+            AlphaESSWallboxModeSensor(coordinator, entry),
+            AlphaESSWallboxGenerationSensor(coordinator, entry),
+            AlphaESSWallboxInformationSensor(coordinator, entry, "Serialnummer", "sn"),
+            AlphaESSWallboxInformationSensor(coordinator, entry, "Modell", "model"),
+            AlphaESSHardwarePhaseSensor(coordinator, entry),
+            AlphaESSWallboxInformationSensor(
+                coordinator, entry, "Startleistung", "startUpPower", UnitOfPower.WATT
+            ),
+            AlphaESSWallboxInformationSensor(coordinator, entry, "Software", "softwareVersion"),
+            AlphaESSWallboxInformationSensor(coordinator, entry, "Hardware", "hardwareVersion"),
+        ]
+        if (getattr(coordinator, "entity_profile", None) or coordinator.api.wallbox_generation(coordinator.data)) == "g2T":
+            sensors.extend((
+                AlphaESSWallboxEnergySensor(coordinator, entry, "Aktuelle / letzte Ladesitzung", "lastChargingAmount", "last_energy"),
+                AlphaESSWallboxLastChargeSensor(coordinator, entry),
+            ))
+        async_add_entities(sensors)
 
 class AlphaESSChargeCommandSensor(AlphaESSWallboxEntity, SensorEntity):
     """Expose command feedback independently of current API availability."""

@@ -262,6 +262,51 @@ Kurze Übergangszustände der Wallbox können zwischen zwei Abfragen liegen und 
 
 Bei einer Neuinstallation die Integration über **Einstellungen → Geräte & Dienste → Integration hinzufügen** einrichten.
 
+## Automatische Geräteerkennung und Wechselrichtertausch
+
+Bei einer neuen Einrichtung genügen **E-Mail-Adresse und Passwort**. Die Bridge liest
+alle Anlagen und Wechselrichter des Kontos und bindet alle eindeutig zugeordneten
+Wallboxen ein. Jede Wallbox erhält eigene Entitäten und Ansichten im gemeinsamen
+Dashboard. Bei einer unklaren Zuordnung erscheint eine Auswahl; die Bridge nimmt
+nicht einfach den ersten Wechselrichter.
+
+Bestehende Einträge werden beim Update übernommen. Die Wallbox-Seriennummer dient
+zur Wiedererkennung. Wird dieselbe Wallbox nach einem Wechselrichtertausch unter
+einer neuen Wechselrichter-Seriennummer gemeldet, aktualisiert die Bridge die
+Zuordnung. Die bisherigen Geräte- und Entitätskennungen bleiben dabei erhalten;
+dadurch können Historie, eigene Namen und Automationen weiterverwendet werden.
+Eine Kontoabfrage erfolgt beim Start und anschließend etwa alle **fünf Minuten**.
+Vorübergehend fehlende Wallboxen bleiben erhalten und werden als nicht verfügbar
+angezeigt. Eine fehlgeschlagene oder unvollständige Kontoabfrage ersetzt keine
+bestehende Zuordnung.
+
+**Bei einem bereits gesperrten alten Eintrag:** Integration nicht löschen. Nach dem
+Update **Neu konfigurieren / erneut authentifizieren** öffnen und die Zugangsdaten
+absenden. Dabei werden die aktuellen Geräte ermittelt, statt die alte
+Wechselrichter-Seriennummer erneut zu prüfen. Ist die bisherige Wallbox ohne
+hinterlegte Wallbox-Seriennummer nicht eindeutig wiederzuerkennen, muss sie einmal
+in einer Auswahl bestätigt werden.
+
+Die optionale **manuelle Seriennummern-Zuordnung** ist ein Ausweichweg für Probleme
+mit der automatischen Erkennung. Die angegebene Wallbox wird vor dem Speichern im
+Wechselrichter-Dokument geprüft. In diesem Modus wird die Zuordnung nicht
+regelmäßig automatisch geändert; nach einem Tausch die Einrichtung erneut
+konfigurieren. Bereits getrennt vorhandene Integrationseinträge werden nicht
+ungefragt zusammengeführt.
+
+Die Diagnose-ZIP enthält die Aufzeichnung aller Wallboxen eines Eintrags mit
+pseudonymisierten Gerätekennungen. Persönliche Standort- und Kontodaten aus der
+Geräteliste werden nicht aufgezeichnet. Der Tagesenergiewert einer gesamten Anlage
+wird weiterhin nur bei genau **einer Wallbox an dieser Anlage** als Ersatzwert
+verwendet. Er lässt sich nicht zuverlässig auf mehrere Wallboxen aufteilen.
+
+**Teststand:** Automatische Mehrgeräte-Erkennung, fehlende Geräte, uneindeutige
+Zuordnungen, Wiedererkennung nach Wechselrichtertausch und gemeinsame
+Schreibsperren werden mit simulierten API-Antworten geprüft. Mehrere echte
+Wallboxen bzw. Wechselrichter stehen bisher nicht für einen Hardwaretest bereit.
+Vor einem regulären Release sind insbesondere ein Update mit vorhandenen
+Entitäten sowie Anmeldung, Steuerung und Diagnose an G1T und G2T praktisch zu prüfen.
+
 ## Passwortwechsel und abgelehnte Anmeldung
 
 Wird eine Anmeldung abgelehnt, stoppt die Bridge weitere automatische Anmeldeversuche und fordert über Home Assistant eine erneute Authentifizierung an. Diese Pause bleibt auch beim Neuladen und nach einem Neustart erhalten. Ein Login mit HTTP 409 oder 429 wird vorsichtshalber ebenfalls pausiert; Status 409 allein beweist keine Kontosperre.

@@ -2,28 +2,52 @@
   "config": {
     "step": {
       "user": {
-        "title": "AlphaESS Portal verbinden",
-        "description": "Melde dich mit deinem aktuellen AlphaESS-Kundenportalzugang an. Die Wallbox-Seriennummer ist optional; wenn sie nicht automatisch erkannt wird, kann sie später über Neu konfigurieren ergänzt werden.",
+        "title": "AlphaESS-Konto verbinden",
+        "description": "Alle eindeutig zugeordneten Wallboxen werden automatisch erkannt. Auch nach einem Wechselrichtertausch bleiben bestehende Wallbox-Entitäten erhalten. Seriennummern sind nur für die manuelle Problembehandlung nötig. Erst das Absenden startet die Anmeldung.",
         "data": {
-          "username": "Benutzername oder E-Mail-Adresse",
-          "password": "Kennwort",
-          "system_serial": "Anlagen-Seriennummer",
-          "wallbox_serial": "Wallbox-Seriennummer (optional)"
+          "username": "E-Mail-Adresse oder Benutzername",
+          "password": "Passwort",
+          "manual_setup": "Seriennummern manuell zuordnen (nur bei Problemen)"
         }
       },
       "reconfigure": {
-        "title": "Wallbox zuordnen",
-        "description": "Gib die Seriennummer der Wallbox ein. Sie beginnt mit ALP.",
+        "title": "AlphaESS-Verbindung erneuern",
+        "description": "Alle eindeutig zugeordneten Wallboxen werden automatisch erkannt. Auch nach einem Wechselrichtertausch bleiben bestehende Wallbox-Entitäten erhalten. Seriennummern sind nur für die manuelle Problembehandlung nötig. Erst das Absenden startet die Anmeldung.",
         "data": {
-          "wallbox_serial": "Wallbox-Seriennummer"
+          "username": "E-Mail-Adresse oder Benutzername",
+          "password": "Passwort",
+          "manual_setup": "Seriennummern manuell zuordnen (nur bei Problemen)"
         }
       },
       "reauth_confirm": {
-        "title": "AlphaESS-Zugangsdaten aktualisieren",
-        "description": "Die Anmeldung wurde abgelehnt. Automatische Versuche wurden gestoppt. Warte eine angezeigte Kontosperre ab und gib anschließend deine aktuellen Zugangsdaten ein. Nur das Absenden dieses Formulars startet einen neuen Anmeldeversuch.",
+        "title": "AlphaESS-Verbindung erneuern",
+        "description": "Alle eindeutig zugeordneten Wallboxen werden automatisch erkannt. Auch nach einem Wechselrichtertausch bleiben bestehende Wallbox-Entitäten erhalten. Seriennummern sind nur für die manuelle Problembehandlung nötig. Erst das Absenden startet die Anmeldung.",
         "data": {
-          "username": "Benutzername oder E-Mail-Adresse",
-          "password": "Aktuelles Kennwort"
+          "username": "E-Mail-Adresse oder Benutzername",
+          "password": "Passwort",
+          "manual_setup": "Seriennummern manuell zuordnen (nur bei Problemen)"
+        }
+      },
+      "manual": {
+        "title": "Manuelle Zuordnung",
+        "description": "Nur verwenden, wenn die automatische Erkennung nicht funktioniert. Die API-Zuordnung wird vor dem Speichern geprüft.",
+        "data": {
+          "system_serial": "Wechselrichter-Seriennummer",
+          "wallbox_serial": "Wallbox-Seriennummer"
+        }
+      },
+      "assignment": {
+        "title": "Wallbox zuordnen",
+        "description": "Für Wallbox {wallbox} ist die Zuordnung unklar. Wähle den zugehörigen Wechselrichter.",
+        "data": {
+          "system_serial": "Wechselrichter"
+        }
+      },
+      "legacy_wallbox": {
+        "title": "Bisherige Wallbox wiedererkennen",
+        "description": "Welche Wallbox gehört zu den bisherigen Entitäten? Die übrigen werden zusätzlich eingebunden.",
+        "data": {
+          "wallbox_serial": "Bisherige Wallbox"
         }
       }
     },
@@ -33,11 +57,14 @@
       "system_access_denied": "Die Anmeldung war erfolgreich, aber das Portal verweigert noch den Zugriff auf diese Anlage.",
       "cannot_connect": "Das AlphaESS-Portal ist derzeit nicht erreichbar.",
       "portal_status": "Das AlphaESS-Portal antwortete beim Schritt {step} mit dem Status {status}.",
-      "login_paused": "AlphaESS hat die Anmeldung mit Status 409 oder 429 abgelehnt. Warte eine eventuell angezeigte Sperrfrist ab, bevor du das Formular erneut absendest."
+      "login_paused": "AlphaESS hat die Anmeldung mit Status 409 oder 429 abgelehnt. Warte eine eventuell angezeigte Sperrfrist ab, bevor du das Formular erneut absendest.",
+      "discovery_failed": "Geräte konnten nicht eindeutig ermittelt werden. Bitte erneut versuchen oder die manuelle Zuordnung verwenden."
     },
     "abort": {
-      "reconfigure_successful": "Die Wallbox wurde zugeordnet.",
-      "reauth_successful": "Die Zugangsdaten wurden aktualisiert."
+      "reconfigure_successful": "Wallbox-Zuordnungen aktualisiert.",
+      "reauth_successful": "Die Zugangsdaten wurden aktualisiert.",
+      "assignment_unavailable": "Die API liefert keinen zuordenbaren Wechselrichter. Bitte die Einrichtung mit manueller Zuordnung erneut starten.",
+      "already_configured": "Dieses Konto oder diese Wallboxen sind bereits eingerichtet."
     }
   },
   "options": {

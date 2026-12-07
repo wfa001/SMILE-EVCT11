@@ -15,6 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import AuthenticationError, PortalConnectionError
+from .discovery import coordinators
 from .const import DOMAIN
 from .coordinator import AlphaESSWallboxCoordinator
 from .schedule import schedule_supported, strategy_supported
@@ -35,16 +36,15 @@ from .entity import (
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: AlphaESSWallboxCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(
-        [
-            AlphaESSWallboxModeSelect(coordinator, entry),
-            AlphaESSWallboxStrategySelect(coordinator, entry),
-            AlphaESSWallboxPhaseSelect(coordinator, entry),
-            *(AlphaESSTimePeriodModeSelect(coordinator, entry, index) for index in range(3)),
-        ]
-    )
-
+    for coordinator in coordinators(hass.data[DOMAIN][entry.entry_id]):
+        async_add_entities(
+            [
+                AlphaESSWallboxModeSelect(coordinator, entry),
+                AlphaESSWallboxStrategySelect(coordinator, entry),
+                AlphaESSWallboxPhaseSelect(coordinator, entry),
+                *(AlphaESSTimePeriodModeSelect(coordinator, entry, index) for index in range(3)),
+            ]
+        )
 
 class AlphaESSWallboxModeSelect(AlphaESSWallboxEntity, SelectEntity):
     """Select the active charging mode for G1T or G2T."""

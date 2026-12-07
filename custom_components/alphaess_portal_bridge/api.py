@@ -139,7 +139,7 @@ class AlphaESSPortalApi:
         self._settings_request_context = None
         self._username = config[CONF_USERNAME]
         self._password = config[CONF_PASSWORD]
-        self._system_serial = config[CONF_SYSTEM_SERIAL]
+        self._system_serial = config.get(CONF_SYSTEM_SERIAL, "")
         self._wallbox_serial = config.get(CONF_WALLBOX_SERIAL)
         self._token: str | None = None
         self._refresh_token: str | None = None

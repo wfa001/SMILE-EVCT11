@@ -176,7 +176,7 @@ class PrivacyTests(unittest.TestCase):
             _advanced_diagnostics_until=0.0,
             last_update_success=True,
         )
-        entry = SimpleNamespace(entry_id="fake-entry-id")
+        entry = SimpleNamespace(entry_id="fake-entry-id", data={})
         hass = SimpleNamespace(data={"alphaess_portal_bridge": {"fake-entry-id": coordinator}})
         diag = asyncio.run(self.functions["async_get_config_entry_diagnostics"](hass, entry))
         serialized = json.dumps(diag, sort_keys=True)
@@ -238,7 +238,7 @@ class PrivacyTests(unittest.TestCase):
             _advanced_diagnostics_until=0.0,
             last_update_success=True,
         )
-        entry = SimpleNamespace(entry_id="g1t-test")
+        entry = SimpleNamespace(entry_id="g1t-test", data={})
         hass = SimpleNamespace(data={"alphaess_portal_bridge": {"g1t-test": coordinator}})
         diag = asyncio.run(self.functions["async_get_config_entry_diagnostics"](hass, entry))
         self.assertEqual(diag["portal_profile"], "g1T")

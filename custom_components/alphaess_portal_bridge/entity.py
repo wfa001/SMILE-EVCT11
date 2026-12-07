@@ -163,7 +163,7 @@ class AlphaESSWallboxEntity(CoordinatorEntity[AlphaESSWallboxCoordinator]):
 
     def __init__(self, coordinator: AlphaESSWallboxCoordinator, entry: ConfigEntry, key: str) -> None:
         super().__init__(coordinator)
-        system_serial = entry.data[CONF_SYSTEM_SERIAL]
+        system_serial = getattr(coordinator, "identity_prefix", None) or entry.data[CONF_SYSTEM_SERIAL]
         self._attr_unique_id = f"{system_serial}_{key}"
         self._system_serial = system_serial
 
@@ -176,7 +176,7 @@ class AlphaESSWallboxEntity(CoordinatorEntity[AlphaESSWallboxCoordinator]):
             model = "AlphaESS Wallbox"
         info = DeviceInfo(
             identifiers={(DOMAIN, self._system_serial)},
-            name="AlphaESS Wallbox",
+            name=getattr(self.coordinator, "device_name", "AlphaESS Wallbox"),
             manufacturer="AlphaESS",
             model=model.strip(),
         )

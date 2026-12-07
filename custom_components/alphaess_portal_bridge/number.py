@@ -15,6 +15,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import AuthenticationError, PortalConnectionError
+from .discovery import coordinators
 from .const import DOMAIN
 from .coordinator import AlphaESSWallboxCoordinator
 from .schedule import schedule_supported
@@ -24,15 +25,14 @@ from .entity import AlphaESSWallboxEntity, time_period
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: AlphaESSWallboxCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(
-        [
-            AlphaESSWallboxChargeCurrentNumber(coordinator, entry),
-            AlphaESSHouseholdCurrentNumber(coordinator, entry),
-            *(AlphaESSTimePeriodCurrentNumber(coordinator, entry, index) for index in range(3)),
-        ]
-    )
-
+    for coordinator in coordinators(hass.data[DOMAIN][entry.entry_id]):
+        async_add_entities(
+            [
+                AlphaESSWallboxChargeCurrentNumber(coordinator, entry),
+                AlphaESSHouseholdCurrentNumber(coordinator, entry),
+                *(AlphaESSTimePeriodCurrentNumber(coordinator, entry, index) for index in range(3)),
+            ]
+        )
 
 class _CurrentNumberBase(AlphaESSWallboxEntity, NumberEntity):
     _attr_mode = NumberMode.BOX

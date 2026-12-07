@@ -21,6 +21,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.util import dt as dt_util
 
 from .api import AuthenticationError, PortalConnectionError, WallboxCommandUnconfirmed
+from .discovery import coordinators
 from .const import DOMAIN
 from .coordinator import AlphaESSWallboxCoordinator
 from .entity import AlphaESSWallboxEntity
@@ -30,15 +31,14 @@ from .control_feedback import control_reason
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: AlphaESSWallboxCoordinator = hass.data[DOMAIN][entry.entry_id]
-    async_add_entities(
-        [
-            AlphaESSWallboxControlButton(coordinator, entry, "START"),
-            AlphaESSWallboxControlButton(coordinator, entry, "STOP"),
-            AlphaESSAdvancedDiagnosticsButton(coordinator, entry),
-        ]
-    )
-
+    for coordinator in coordinators(hass.data[DOMAIN][entry.entry_id]):
+        async_add_entities(
+            [
+                AlphaESSWallboxControlButton(coordinator, entry, "START"),
+                AlphaESSWallboxControlButton(coordinator, entry, "STOP"),
+                AlphaESSAdvancedDiagnosticsButton(coordinator, entry),
+            ]
+        )
 
 class AlphaESSWallboxControlButton(AlphaESSWallboxEntity, ButtonEntity):
     """Expose a wallbox control only when the live state permits it."""

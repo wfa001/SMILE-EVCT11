@@ -7,6 +7,7 @@
 # ---------------------------------------------------------------------------
 from __future__ import annotations
 
+import asyncio
 from pathlib import Path
 import logging
 
@@ -15,12 +16,16 @@ from datetime import timedelta
 from homeassistant.components.frontend import add_extra_js_url
 from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry, ConfigEntryNotReady
+from homeassistant.exceptions import ConfigEntryAuthFailed
+from homeassistant.components import persistent_notification
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_track_time_interval
 
-from .api import AlphaESSPortalApi
+from .api import AlphaESSPortalApi, AuthenticationError, PortalConnectionError
+from .account import BoundPortalApi
+from .discovery import discover, merge_bindings, coordinators, resolve_assignments, exclude_owned
 from .api_history import ApiHistory, diagnostic_build, purge_expired_archives, remove_archive
 from .const import (
     CONF_PASSWORD,
@@ -52,7 +57,7 @@ PLATFORMS: list[Platform] = [
 
 async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Migrate older config entries to the current integration version."""
-    if entry.version > 2:
+    if entry.version > 3:
         return False
 
     if entry.version == 1:
@@ -61,6 +66,9 @@ async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         # Therefore no user data has to be changed; only the entry version
         # needs to be advanced so Home Assistant can load it.
         hass.config_entries.async_update_entry(entry, version=2)
+
+    if entry.version < 3:
+        hass.config_entries.async_update_entry(entry, version=3)
 
     return True
 
@@ -105,38 +113,126 @@ async def async_setup(hass: HomeAssistant, config: dict[str, object]) -> bool:
 
 
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
-    """Set up a validated portal session without exposing credentials."""
-    api = AlphaESSPortalApi(hass, dict(entry.data))
-    api.history = ApiHistory(
+    """Discover the account before validating a possibly replaced inverter."""
+    parent = AlphaESSPortalApi(hass, dict(entry.data))
+    history = ApiHistory(
         hass, entry.entry_id, entry.options.get(CONF_RECORD_API_HISTORY, True),
-        tuple(entry.data.get(key, "") for key in (CONF_SYSTEM_SERIAL, CONF_WALLBOX_SERIAL, CONF_USERNAME)),
-        entry.data[CONF_PASSWORD],
-        build=await hass.async_add_executor_job(diagnostic_build),
-    )
-    api.history.record("bridge", event="recording_started")
-    coordinator = AlphaESSWallboxCoordinator(
-        hass,
-        api,
-        update_interval_seconds=entry.options.get(
-            CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_SECONDS
-        ),
-    )
+        tuple(entry.data.get(k, "") for k in (CONF_SYSTEM_SERIAL, CONF_WALLBOX_SERIAL, CONF_USERNAME)),
+        entry.data[CONF_PASSWORD], build=await hass.async_add_executor_job(diagnostic_build))
+    parent.history = history
+    history.record("bridge", event="recording_started")
+    boxes = {}
     try:
-        await coordinator.async_config_entry_first_refresh()
-    except ConfigEntryNotReady:
-        await api.history.async_close()
+        if entry.data.get("manual_setup"):
+            found = {sn: {k: v for k, v in row.items() if k != "missing"}
+                     for sn, row in entry.data.get("wallboxes", {}).items()}
+            ambiguous = {}
+        else:
+            result = resolve_assignments(await discover(parent), entry.data.get('assignment_overrides', {}))
+            found, ambiguous = result['found'], result['ambiguous']
+        bindings = merge_bindings(entry.data, found)
+        bindings = exclude_owned(bindings, hass.config_entries.async_entries(DOMAIN), entry.entry_id)
+        if not bindings:
+            raise ValueError('no_wallboxes')
+        notification_id = f"{DOMAIN}_{entry.entry_id}_discovery"
+        if ambiguous:
+            persistent_notification.async_create(hass,
+                "AlphaESS: Eine Wallbox-Zuordnung ist unklar. Bitte die Integration neu konfigurieren.",
+                notification_id=notification_id)
+        else:
+            persistent_notification.async_dismiss(hass, notification_id)
+        locks = {}
+        for sn, binding in bindings.items():
+            config = {**entry.data, CONF_SYSTEM_SERIAL: binding['system_serial'], CONF_WALLBOX_SERIAL: sn}
+            history.add_identifier(sn)
+            history.add_identifier(binding['system_serial'])
+            history.record('bridge', event='wallbox_assignment', wallbox_serial=sn,
+                           system_serial=binding['system_serial'], missing=binding.get('missing', False),
+                           source='manual' if entry.data.get('manual_setup') else 'account_devices')
+            api = BoundPortalApi(hass, config, parent, binding, history,
+                                 locks.setdefault(binding['system_serial'], asyncio.Lock()))
+            co = AlphaESSWallboxCoordinator(hass, api,
+                update_interval_seconds=entry.options.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_SECONDS))
+            co.identity_prefix = binding['identity']
+            co.device_name = ("AlphaESS Wallbox" if binding['identity'] != sn
+                              else f"AlphaESS Wallbox {sn[-6:]}")
+            boxes[sn] = co
+            try:
+                if binding.get('missing'):
+                    raise ConfigEntryNotReady('Wallbox not currently discovered')
+                await co.async_config_entry_first_refresh()
+            except ConfigEntryNotReady:
+                # Preserve entities/history during a temporary device outage.
+                profile = binding.get('profile')
+                box = {'sn': sn, 'model': binding.get('model', 'AlphaESS Wallbox')}
+                if profile in ('g1T', 'g2T'):
+                    box[profile] = {}
+                co.data = {'wallbox_serial': sn, 'configuration': {'evCharger': [box]}}
+                co.last_update_success = False
+            profile = api.wallbox_generation(co.data) or binding.get('profile')
+            co.entity_profile = profile
+            if profile:
+                binding['profile'] = profile
+            _cleanup_old_entities(hass, entry, co.identity_prefix, profile)
+        root = next(iter(boxes.values()))
+        root.account_coordinators = boxes
+        root.account_api = parent
+        hass.config_entries.async_update_entry(entry,
+            data={**entry.data, 'wallboxes': bindings}, title='AlphaESS Wallbox Bridge')
+        hass.data.setdefault(DOMAIN, {})[entry.entry_id] = root
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+        for sn, co in boxes.items():
+            if not bindings[sn].get('missing'):
+                co.start_live_polling()
+        entry.async_on_unload(async_track_time_interval(hass, history.async_flush, timedelta(seconds=10)))
+        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, history.async_close))
+
+        async def rediscover(_now):
+            try:
+                result = resolve_assignments(await discover(parent), entry.data.get('assignment_overrides', {}))
+                new = exclude_owned(merge_bindings(entry.data, result['found']),
+                                    hass.config_entries.async_entries(DOMAIN), entry.entry_id)
+                for sn, co in boxes.items():
+                    if sn in new and (profile := co.api.wallbox_generation(co.data)):
+                        new[sn]['profile'] = profile
+                # Preserve explicit resolutions unless the API contradicts them.
+                for sn in result['ambiguous']:
+                    if sn in new:
+                        new[sn]['missing'] = True
+                if new != entry.data.get('wallboxes'):
+                    hass.config_entries.async_update_entry(entry, data={**entry.data, 'wallboxes': new})
+                    await hass.config_entries.async_reload(entry.entry_id)
+                if result['ambiguous']:
+                    persistent_notification.async_create(hass,
+                        "AlphaESS: Zuordnung unklar. Bitte neu konfigurieren.",
+                        notification_id=notification_id)
+                else:
+                    persistent_notification.async_dismiss(hass, notification_id)
+            except (AuthenticationError, PortalConnectionError, ValueError):
+                # A failed/partial inventory must never delete or reassign a box.
+                history.record('bridge', event='account_discovery_failed')
+        if not entry.data.get('manual_setup'):
+            entry.async_on_unload(async_track_time_interval(hass, rediscover, timedelta(minutes=5)))
+        try:
+            from .dashboard import async_setup_dashboard
+            await async_setup_dashboard(hass, entry, root)
+        except Exception:
+            _LOGGER.exception("Managed dashboard unavailable; wallbox integration remains active")
+        return True
+    except Exception as err:
+        for co in boxes.values():
+            co.stop_followup_refresh()
+            co.stop_live_polling()
+        await history.async_close()
+        hass.data.get(DOMAIN, {}).pop(entry.entry_id, None)
+        if isinstance(err, AuthenticationError):
+            raise ConfigEntryAuthFailed("AlphaESS-Anmeldung abgelehnt; Zugangsdaten prüfen.") from err
+        if isinstance(err, (PortalConnectionError, ValueError)):
+            raise ConfigEntryNotReady("AlphaESS-Gerätezuordnung nicht verfügbar; bei Unklarheiten neu konfigurieren.") from err
         raise
-    generation = api.wallbox_generation(coordinator.data)
-    configured_interval = entry.options.get(CONF_UPDATE_INTERVAL)
-    if configured_interval not in UPDATE_INTERVAL_OPTIONS:
-        configured_interval = (
-            DEFAULT_UPDATE_INTERVAL_SECONDS
-        )
-        coordinator.update_interval = timedelta(seconds=configured_interval)
 
-    hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator
-    system_serial = entry.data[CONF_SYSTEM_SERIAL]
 
+def _cleanup_old_entities(hass, entry, system_serial, generation):
     # 0.5.3 changes the two user-facing yes/no values from generic binary
     # sensors (rendered as Ein/Aus) to normal sensors (Ja/Nein). Remove the
     # obsolete registry entries so Home Assistant does not leave unavailable
@@ -209,24 +305,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                 if row.config_entry_id == entry.entry_id:
                     entity_registry.async_remove(old_entity_id)
 
-    desired_title = f"AlphaESS Wallbox {system_serial}"
-    if entry.title != desired_title:
-        hass.config_entries.async_update_entry(entry, title=desired_title)
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
-    coordinator.start_live_polling()
-    entry.async_on_unload(async_track_time_interval(
-        hass, api.history.async_flush, timedelta(seconds=10)
-    ))
-    entry.async_on_unload(hass.bus.async_listen_once(
-        EVENT_HOMEASSISTANT_STOP, api.history.async_close
-    ))
-    try:
-        from .dashboard import async_setup_dashboard
-
-        await async_setup_dashboard(hass, entry, coordinator)
-    except Exception:
-        _LOGGER.exception("Managed dashboard unavailable; wallbox integration remains active")
-    return True
 
 
 async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
@@ -241,8 +319,9 @@ async def async_unload_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             _LOGGER.exception("Managed dashboard cleanup failed")
         coordinator = hass.data[DOMAIN].pop(entry.entry_id, None)
         if coordinator is not None:
-            coordinator.stop_followup_refresh()
-            coordinator.stop_live_polling()
+            for co in coordinators(coordinator):
+                co.stop_followup_refresh()
+                co.stop_live_polling()
             await coordinator.api.history.async_close()
     return unload_ok
 

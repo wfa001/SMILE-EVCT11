@@ -166,10 +166,16 @@ def _report_diagnostics(items, today) -> dict:
 
 
 async def async_get_config_entry_diagnostics(
-    hass: HomeAssistant, entry: ConfigEntry, *, include_archive_link: bool = True
+    hass: HomeAssistant, entry: ConfigEntry, *, include_archive_link: bool = True, _coordinator=None
 ) -> dict[str, Any]:
     """Produce a useful, deterministic, read-only, allowlisted diagnosis."""
-    coordinator = hass.data[DOMAIN][entry.entry_id]
+    root = hass.data[DOMAIN][entry.entry_id]
+    children = list(getattr(root, 'account_coordinators', {}).values())
+    if _coordinator is None and len(children) > 1:
+        return {'diagnostics_schema': 5, 'wallbox_count': len(children), 'wallboxes': [
+            await async_get_config_entry_diagnostics(hass, entry,
+                include_archive_link=include_archive_link, _coordinator=child) for child in children]}
+    coordinator = _coordinator or root
     data = coordinator.data or {}
     configuration = data.get("configuration")
     serial = data.get("wallbox_serial")
@@ -180,6 +186,8 @@ async def async_get_config_entry_diagnostics(
     health = public_diagnosis(coordinator_diagnosis(coordinator, wallbox))
     result = {
         "diagnostics_schema": 4,
+        "assignment": {"missing": bool(getattr(coordinator.api, "_binding_missing", False)),
+                       "source": "manual" if entry.data.get("manual_setup") else "account_devices"},
         "privacy": {
             "mode": "allowlist_values_and_filtered_diagnostic_keys",
             "contains_raw_api_responses": False,
