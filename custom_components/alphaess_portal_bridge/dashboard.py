@@ -52,10 +52,10 @@ for _index in range(1, 4):
         ENTITY_DOMAINS[f"time_period_{_index}_{_suffix}"] = _domain
 
 
-def resolve_entities(registry, entry) -> dict[str, str]:
+def resolve_entities(registry, entry, identity=None) -> dict[str, str]:
     """Resolve by unique ID, platform AND config entry, ignoring disabled rows."""
     resolved = {}
-    serial = entry.data[CONF_SYSTEM_SERIAL]
+    serial = identity or entry.data[CONF_SYSTEM_SERIAL]
     for key, domain in ENTITY_DOMAINS.items():
         entity_id = registry.async_get_entity_id(domain, DOMAIN, f"{serial}_{key}")
         if not entity_id:
@@ -178,25 +178,28 @@ class DashboardManager:
         for key, (entry, coordinator) in self.entries.items():
             if entry_id is not None and key != entry_id:
                 continue
-            profile, settings = settings_object(coordinator)
-            entities = filter_capabilities(resolve_entities(registry, entry), profile, settings)
-            power = self.hass.states.get(entities.get("power", ""))
-            energy_statistics, energy_note = daily_statistics_eligibility(
-                self.hass, entities.get('today_energy'))
-            title = entry.title
-            device = dr.async_get(self.hass).async_get_device(identifiers={
-                (DOMAIN, entry.data[CONF_SYSTEM_SERIAL])})
-            if device and device.name_by_user:
-                title = device.name_by_user
-            url = None if export else async_sign_path(
-                self.hass, f"{EXPORT_PATH}/{entry.entry_id}", timedelta(minutes=10))
-            boxes.append(WallboxDashboard(
-                entry_id=entry.entry_id, title=title, profile=profile, entities=entities,
-                settings=settings, power_unit=power.attributes.get("unit_of_measurement", "W") if power else "W",
-                energy_statistics=energy_statistics, energy_statistics_note=energy_note,
-                export_url=url,
-                diagnostics_path=None if export else f"{DIAGNOSTICS_DOWNLOAD_PATH}/{entry.entry_id}",
-            ))
+            children = list(getattr(coordinator, 'account_coordinators', {}).values()) or [coordinator]
+            for coordinator in children:
+                identity = getattr(coordinator, 'identity_prefix', None) or entry.data[CONF_SYSTEM_SERIAL]
+                profile, settings = settings_object(coordinator)
+                entities = filter_capabilities(resolve_entities(registry, entry, identity), profile, settings)
+                power = self.hass.states.get(entities.get("power", ""))
+                energy_statistics, energy_note = daily_statistics_eligibility(
+                    self.hass, entities.get('today_energy'))
+                title = entry.title if len(children) == 1 else getattr(coordinator, "device_name", entry.title)
+                device = dr.async_get(self.hass).async_get_device(identifiers={
+                    (DOMAIN, identity)})
+                if device and device.name_by_user:
+                    title = device.name_by_user
+                url = None if export else async_sign_path(
+                    self.hass, f"{EXPORT_PATH}/{entry.entry_id}", timedelta(minutes=10))
+                boxes.append(WallboxDashboard(
+                    entry_id=entry.entry_id if len(children) == 1 else f"{entry.entry_id}-{identity.lower()}", title=title, profile=profile, entities=entities,
+                    settings=settings, power_unit=power.attributes.get("unit_of_measurement", "W") if power else "W",
+                    energy_statistics=energy_statistics, energy_statistics_note=energy_note,
+                    export_url=url,
+                    diagnostics_path=None if export else f"{DIAGNOSTICS_DOWNLOAD_PATH}/{entry.entry_id}",
+                ))
         # An exported independent dashboard navigates within itself, not back to the managed panel.
         config = build_dashboard(boxes, url_path=self.url_path, export=export)
         if export:
@@ -224,18 +227,26 @@ class DashboardManager:
         @callback
         def config_changed() -> None:
             nonlocal previous
-            profile, settings = settings_object(coordinator)
-            entities = filter_capabilities(resolve_entities(er.async_get(self.hass), entry), profile, settings)
-            energy_ready = daily_statistics_eligibility(self.hass, entities.get('today_energy'))
-            power = self.hass.states.get(entities.get('power', ''))
-            power_unit = power.attributes.get('unit_of_measurement', 'W') if power else 'W'
-            signature = (profile, tuple(sorted(filter_capabilities(ENTITY_DOMAINS, profile, settings))),
-                         energy_ready, power_unit)
+            signature = []
+            for child in list(getattr(coordinator, 'account_coordinators', {}).values()) or [coordinator]:
+                profile, settings = settings_object(child)
+                entities = filter_capabilities(resolve_entities(er.async_get(self.hass), entry, getattr(child, 'identity_prefix', None)), profile, settings)
+                energy_ready = daily_statistics_eligibility(self.hass, entities.get('today_energy'))
+                power = self.hass.states.get(entities.get('power', ''))
+                power_unit = power.attributes.get('unit_of_measurement', 'W') if power else 'W'
+                item = (profile, tuple(sorted(filter_capabilities(ENTITY_DOMAINS, profile, settings))),
+                             energy_ready, power_unit)
+                signature.append(item)
             if signature != previous:
                 previous = signature
                 self.dashboard._config_updated()
 
-        self.unsubscribers[entry.entry_id] = coordinator.async_add_listener(config_changed)
+        listeners = [child.async_add_listener(config_changed) for child in
+                     (list(getattr(coordinator, 'account_coordinators', {}).values()) or [coordinator])]
+        def unsubscribe_all():
+            for unsubscribe in listeners:
+                unsubscribe()
+        self.unsubscribers[entry.entry_id] = unsubscribe_all
         config_changed()
         self.dashboard._config_updated()
 

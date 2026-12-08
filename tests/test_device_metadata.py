@@ -16,7 +16,7 @@ class CoordinatorEntity:
         self.coordinator = coordinator
 
 
-def entity_for(wallbox):
+def entity_for(wallbox, *, identity=None, entry_serial="example-system"):
     tree = ast.parse(SOURCE.read_text())
     selected = [node for node in tree.body if (
         isinstance(node, ast.FunctionDef) and node.name == 'wallbox_object'
@@ -27,7 +27,8 @@ def entity_for(wallbox):
     exec(compile(ast.fix_missing_locations(ast.Module(body=[ast.ImportFrom(module='__future__', names=[ast.alias(name='annotations')], level=0), *selected], type_ignores=[])), str(SOURCE), 'exec'), ns)
     coordinator = SimpleNamespace(data={'configuration': wallbox}, api=SimpleNamespace(
         _find_wallbox_data=lambda config, serial: config))
-    entry = SimpleNamespace(data={'system_serial': 'example-system'})
+    coordinator.identity_prefix = identity
+    entry = SimpleNamespace(data={'system_serial': entry_serial} if entry_serial else {})
     return ns['AlphaESSWallboxEntity'](coordinator, entry, 'status')
 
 
@@ -57,3 +58,18 @@ class DeviceMetadataTests(unittest.TestCase):
         entity.coordinator.data['configuration'] = {'model': 'SMILE-G3-EVCT11/S'}
         self.assertEqual(entity.device_info['model'], 'SMILE-G3-EVCT11/S')
         self.assertEqual(entity.device_info['identifiers'], before['identifiers'])
+
+
+class BindingIdentityTests(unittest.TestCase):
+    def test_inverter_replacement_keeps_device_and_entity_id(self):
+        entity = entity_for({'sn': 'BOX-A'}, identity='OLD-INV', entry_serial='NEW-INV')
+        self.assertEqual(entity._attr_unique_id, 'OLD-INV_status')
+        self.assertEqual(entity.device_info['identifiers'], {('alphaess_portal_bridge', 'OLD-INV')})
+
+    def test_new_account_needs_no_inverter_serial_for_entity_identity(self):
+        entity = entity_for({'sn': 'BOX-A'}, identity='BOX-A', entry_serial=None)
+        self.assertEqual(entity._attr_unique_id, 'BOX-A_status')
+
+
+if __name__ == "__main__":
+    unittest.main()

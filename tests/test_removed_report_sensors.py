@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import ast
 import asyncio
+import runpy
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock, call
@@ -40,7 +41,7 @@ class G1TSessionSensorTests(unittest.TestCase):
                      if isinstance(node, ast.AsyncFunctionDef) and node.name == "async_setup_entry")
         namespace = {node.name: Mock(name=node.name) for node in module.body
                      if isinstance(node, ast.ClassDef)}
-        namespace.update(DOMAIN="bridge", UnitOfPower=SimpleNamespace(WATT="W"))
+        namespace.update(coordinators=runpy.run_path(str(BASE / "discovery.py"))["coordinators"], DOMAIN="bridge", UnitOfPower=SimpleNamespace(WATT="W"))
         source = compile(ast.Module(body=[setup], type_ignores=[]), "sensor setup", "exec")
         exec(source, namespace)
         for profile, include_session in (("g1T", False), ("g2T", True)):
@@ -56,7 +57,7 @@ class G1TSessionSensorTests(unittest.TestCase):
     def test_cleanup_is_limited_to_g1t_and_to_the_current_config_entry(self):
         module = ast.parse((BASE / "__init__.py").read_text(encoding="utf-8"))
         setup = next(node for node in module.body
-                     if isinstance(node, ast.AsyncFunctionDef) and node.name == "async_setup_entry")
+                     if isinstance(node, ast.FunctionDef) and node.name == "_cleanup_old_entities")
         guard = next(node for node in setup.body if isinstance(node, ast.If)
                      and any(isinstance(child, ast.Constant) and child.value == "last_completed_energy"
                              for child in ast.walk(node)))

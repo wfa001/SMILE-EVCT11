@@ -318,3 +318,35 @@ class DashboardOptionsTests(unittest.IsolatedAsyncioTestCase):
 
 
 if __name__=='__main__':unittest.main()
+
+
+class AccountDashboardTests(unittest.TestCase):
+    def test_multiple_wallboxes_keep_entity_bindings_and_all_listeners(self):
+        hass = fake_hass()
+        ns = adapter_namespace(hass)
+        account = entry()
+        account.data.pop('system_serial')  # new account entries need no inverter input
+        first = coordinator('g2T', {'chargeStrategy': 0})
+        second = coordinator('g1T', {})
+        first.identity_prefix, second.identity_prefix = 'BOX-A', 'BOX-B'
+        first.device_name, second.device_name = 'Wallbox A', 'Wallbox B'
+        first.account_coordinators = {'BOX-A': first, 'BOX-B': second}
+        hass.registry = Registry({
+            'sensor.a_power': SimpleNamespace(unique_id='BOX-A_power', config_entry_id=account.entry_id, disabled_by=None),
+            'sensor.b_power': SimpleNamespace(unique_id='BOX-B_power', config_entry_id=account.entry_id, disabled_by=None),
+        })
+        manager = ns['DashboardManager'](hass)
+        manager.add(account, first)
+        result = repr(manager.build())
+        self.assertIn('sensor.a_power', result)
+        self.assertIn('sensor.b_power', result)
+        self.assertIn('Wallbox A', result)
+        self.assertIn('Wallbox B', result)
+        self.assertNotIn('NEVER-EXPORT', result)
+        manager.remove(account.entry_id)
+        self.assertEqual(len(first.unsub), 1)
+        self.assertEqual(len(second.unsub), 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

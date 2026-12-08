@@ -43,18 +43,20 @@ class DiagnosticsArchiveView(HomeAssistantView):
         if entry_id in self._active:
             raise web.HTTPConflict(text="Ein Diagnose-Export läuft bereits.")
         grant = None
+        grant_coordinator = max(list(getattr(coordinator, 'account_coordinators', {}).values()) or [coordinator],
+                                key=lambda child: child._advanced_diagnostics_until)
         if self.requires_grant:
-            grant = coordinator._advanced_diagnostics_until
+            grant = grant_coordinator._advanced_diagnostics_until
             if grant <= time.monotonic():
                 raise web.HTTPForbidden(text="Erweiterte API-Diagnose erneut freigeben.")
-            coordinator._advanced_diagnostics_until = 0.0
+            grant_coordinator._advanced_diagnostics_until = 0.0
 
         progress = self._active[entry_id] = {"percent": 0}
         try:
             return await self._download(request, entry, coordinator, progress)
         except web.HTTPServiceUnavailable:
-            if grant is not None and coordinator._advanced_diagnostics_until == 0.0 and grant > time.monotonic():
-                coordinator._advanced_diagnostics_until = grant
+            if grant is not None and grant_coordinator._advanced_diagnostics_until == 0.0 and grant > time.monotonic():
+                grant_coordinator._advanced_diagnostics_until = grant
             raise
         finally:
             del self._active[entry_id]
@@ -70,25 +72,30 @@ class DiagnosticsArchiveView(HomeAssistantView):
             )
             summary["home_assistant_version"] = self.hass.config.as_dict().get("version")
             summary["time_zone"] = self.hass.config.time_zone
-            data = coordinator.data or {}
-            wallbox = coordinator.api._find_wallbox_data(
-                data.get("configuration") or {}, data.get("wallbox_serial")
-            )
-            summary["wallbox"] = {
-                key: wallbox.get(key) for key in ("model", "softwareVersion", "hardwareVersion")
-            }
-            report(3)
-            if wallbox_serial := data.get("wallbox_serial"):
-                summary["site_energy_seven_days"] = (
-                    await coordinator.api.async_get_site_energy_diagnostics(wallbox_serial)
-                )
-            report(8)
-            archive = await coordinator.api.history.async_export(summary, {
-                "system": data.get("system"),
-                "configuration": data.get("configuration"),
-                "live_status": data.get("wallbox_status"),
-                "latest_charge_report": data.get("latest_report"),
-            }, progress=report if self.tracks_progress else None)
+            children = list(getattr(coordinator, 'account_coordinators', {}).values()) or [coordinator]
+            snapshots = []
+            for index, child in enumerate(children):
+                data = child.data or {}
+                wallbox = child.api._find_wallbox_data(
+                    data.get("configuration") or {}, data.get("wallbox_serial"))
+                metadata = {key: wallbox.get(key) for key in
+                            ("model", "softwareVersion", "hardwareVersion")}
+                energy = None
+                if wallbox_serial := data.get("wallbox_serial"):
+                    energy = await child.api.async_get_site_energy_diagnostics(wallbox_serial)
+                snapshots.append({"system": data.get("system"),
+                    "configuration": data.get("configuration"),
+                    "live_status": data.get("wallbox_status"),
+                    "latest_charge_report": data.get("latest_report"),
+                    "wallbox_serial": data.get("wallbox_serial"),
+                    "wallbox": metadata, "site_energy_seven_days": energy})
+                report(3 + int(5 * (index + 1) / len(children)))
+            if len(children) == 1:
+                summary['wallbox'] = snapshots[0]['wallbox']
+                summary['site_energy_seven_days'] = snapshots[0]['site_energy_seven_days']
+            snapshot = snapshots[0] if len(children) == 1 else {'wallboxes': snapshots}
+            archive = await coordinator.api.history.async_export(summary, snapshot,
+                progress=report if self.tracks_progress else None)
         except Exception:
             _LOGGER.warning("Could not prepare the AlphaESS diagnostics archive")
             raise web.HTTPServiceUnavailable() from None

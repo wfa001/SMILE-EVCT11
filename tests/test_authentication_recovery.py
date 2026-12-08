@@ -304,14 +304,21 @@ class CoordinatorTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsInstance(coordinator.async_set_update_error.call_args.args[0], ConfigEntryAuthFailed)
 
 
+DISCOVERY = runpy.run_path(str(ROOT / 'discovery.py'))
 FLOW_NS = {
     "CONF_AUTHENTICATION_PAUSED": "authentication_paused",
     "AuthenticationError": AuthenticationError, "PortalConnectionError": PortalConnectionError,
     "CONF_USERNAME": "username", "CONF_PASSWORD": "password",
-    "vol": SimpleNamespace(Schema=lambda data: data, Required=lambda key, **kwargs: key),
+    "CONF_SYSTEM_SERIAL": "system_serial", "CONF_WALLBOX_SERIAL": "wallbox_serial",
+    "vol": SimpleNamespace(Schema=lambda data: data, Required=lambda key, **kwargs: key,
+                           Optional=lambda key, **kwargs: key, In=lambda options: options),
+    "BooleanSelector": lambda: bool,
+    **{key: DISCOVERY[key] for key in ('merge_bindings', 'resolve_assignments', 'exclude_owned', 'serial')},
 }
 Flow = extract("config_flow.py", "AlphaESSPortalBridgeConfigFlow", {
-    "async_step_reauth", "async_step_reauth_confirm",
+    "async_step_user", "async_step_reconfigure", "async_step_reauth", "async_step_reauth_confirm",
+    "_credentials", "_assign_or_finish", "async_step_assignment", "async_step_manual",
+    "async_step_legacy_wallbox", "_finish",
 }, FLOW_NS)
 
 
@@ -319,13 +326,19 @@ class FlowTests(unittest.IsolatedAsyncioTestCase):
     def setUp(self):
         self.entry = SimpleNamespace(data={"username": "example", "password": "old-password", "system_serial": "TEST", "wallbox_serial": "WALLBOX", "authentication_paused": True}, entry_id="same-entry")
         self.flow = Flow()
-        self.flow.hass = object()
-        self.flow._get_reauth_entry = lambda: self.entry
+        self.manager = SimpleNamespace(async_update_entry=Mock(), async_reload=AsyncMock())
+        self.flow.hass = SimpleNamespace(config_entries=self.manager)
+        self.flow._get_reauth_entry = self.flow._get_reconfigure_entry = lambda: self.entry
+        self.flow._async_current_entries = lambda: [self.entry]
         self.flow.async_show_form = lambda **kwargs: kwargs
-        self.flow.async_update_reload_and_abort = Mock(return_value={"type": "abort", "reason": "reauth_successful"})
-        self.api = SimpleNamespace(async_validate_login=AsyncMock())
+        self.flow.async_abort = lambda **kwargs: kwargs
+        self.api = SimpleNamespace(_async_get=AsyncMock(), _find_wallbox_data=Mock())
         self.factory = Mock(return_value=self.api)
         FLOW_NS["AlphaESSPortalApi"] = self.factory
+        self.inventory = {'found': {'WALLBOX': {'system_serial': 'REPLACEMENT', 'model': 'G2T'}},
+                          'ambiguous': {}, 'models': {}}
+        self.discover = AsyncMock(return_value=self.inventory)
+        FLOW_NS['discover'] = self.discover
 
     async def test_opening_reauth_does_not_attempt_login(self):
         result = await self.flow.async_step_reauth(self.entry.data)
@@ -333,32 +346,78 @@ class FlowTests(unittest.IsolatedAsyncioTestCase):
         self.factory.assert_not_called()
         self.assertNotIn("old-password", repr(result))
 
-    async def test_success_updates_credentials_on_same_entry(self):
+    async def test_success_updates_credentials_and_inverter_on_same_identity(self):
         result = await self.flow.async_step_reauth_confirm({"username": "example", "password": "new-password"})
         self.assertEqual(result["reason"], "reauth_successful")
-        self.api.async_validate_login.assert_awaited_once()
-        self.flow.async_update_reload_and_abort.assert_called_once_with(self.entry, data_updates={"username": "example", "password": "new-password", "authentication_paused": False})
-        self.assertEqual(self.factory.call_args.args[1]["system_serial"], "TEST")
-        self.assertEqual(self.factory.call_args.args[1]["wallbox_serial"], "WALLBOX")
-        self.assertFalse(self.factory.call_args.args[1]["authentication_paused"])
+        self.discover.assert_awaited_once_with(self.api)
+        self.api._async_get.assert_not_awaited()  # never validate the obsolete inverter
+        updated = self.manager.async_update_entry.call_args.kwargs['data']
+        self.assertEqual(updated['wallboxes']['WALLBOX']['system_serial'], 'REPLACEMENT')
+        self.assertEqual(updated['wallboxes']['WALLBOX']['identity'], 'TEST')
+        self.assertEqual(updated['password'], 'new-password')
+        self.assertFalse(updated['authentication_paused'])
+        self.manager.async_reload.assert_awaited_once_with('same-entry')
+        self.assertIs(self.manager.async_update_entry.call_args.args[0], self.entry)
 
     async def test_rejected_submission_stays_on_form_without_saving_or_retrying(self):
         for status in (401, 409, 429):
             with self.subTest(status=status):
-                self.api.async_validate_login.reset_mock()
-                self.api.async_validate_login.side_effect = AuthenticationError(status=status)
+                self.discover.reset_mock()
+                self.discover.side_effect = AuthenticationError(status=status)
                 result = await self.flow.async_step_reauth_confirm({"username": "example", "password": "wrong-password"})
                 self.assertEqual(result["errors"]["base"], "invalid_auth" if status == 401 else "login_paused")
-                self.api.async_validate_login.assert_awaited_once()
-                self.flow.async_update_reload_and_abort.assert_not_called()
+                self.discover.assert_awaited_once()
+                self.manager.async_update_entry.assert_not_called()
                 self.assertEqual(self.entry.data["password"], "old-password")
                 self.assertTrue(self.entry.data["authentication_paused"])
 
     async def test_network_failure_does_not_save_credentials(self):
-        self.api.async_validate_login.side_effect = PortalConnectionError()
+        self.discover.side_effect = PortalConnectionError()
         result = await self.flow.async_step_reauth_confirm({"username": "example", "password": "new-password"})
         self.assertEqual(result["errors"]["base"], "cannot_connect")
-        self.flow.async_update_reload_and_abort.assert_not_called()
+        self.manager.async_update_entry.assert_not_called()
+
+    async def test_normal_setup_only_credentials_and_optional_manual(self):
+        result = await self.flow.async_step_user()
+        self.assertEqual(set(result['data_schema']), {'username', 'password', 'manual_setup'})
+        self.factory.assert_not_called()
+
+    async def test_reconfigure_discovers_instead_of_checking_old_serial(self):
+        result = await self.flow.async_step_reconfigure({'username': 'example', 'password': 'current'})
+        self.assertEqual(result['reason'], 'reconfigure_successful')
+        self.discover.assert_awaited_once()
+        self.api._async_get.assert_not_awaited()
+
+    async def test_ambiguity_requires_choice_and_preserves_identity(self):
+        self.discover.return_value = {'found': {}, 'ambiguous': {'WALLBOX': ['INV-A', 'INV-B']}, 'models': {}}
+        result = await self.flow.async_step_reconfigure({'username': 'example', 'password': 'current'})
+        self.assertEqual(result['step_id'], 'assignment')
+        self.manager.async_update_entry.assert_not_called()
+        result = await self.flow.async_step_assignment({'system_serial': 'INV-B'})
+        self.assertEqual(result['reason'], 'reconfigure_successful')
+        data = self.manager.async_update_entry.call_args.kwargs['data']
+        self.assertEqual(data['wallboxes']['WALLBOX']['system_serial'], 'INV-B')
+        self.assertEqual(data['wallboxes']['WALLBOX']['identity'], 'TEST')
+
+    async def test_optional_manual_cannot_save_wrong_box(self):
+        result = await self.flow.async_step_reconfigure({'username': 'example', 'password': 'current', 'manual_setup': True})
+        self.assertEqual(result['step_id'], 'manual')
+        self.discover.assert_not_awaited()
+        self.api._find_wallbox_data.return_value = {}
+        result = await self.flow.async_step_manual({'system_serial': 'INV-A', 'wallbox_serial': 'WALLBOX'})
+        self.assertEqual(result['errors'], {'base': 'discovery_failed'})
+        self.manager.async_update_entry.assert_not_called()
+
+    async def test_legacy_without_box_requires_choice_if_several_after_swap(self):
+        self.entry.data.pop('wallbox_serial')
+        self.discover.return_value = {'found': {sn: {'system_serial': 'NEW'} for sn in ('BOX-A', 'BOX-B')}, 'ambiguous': {}, 'models': {}}
+        result = await self.flow.async_step_reconfigure({'username': 'example', 'password': 'current'})
+        self.assertEqual(result['step_id'], 'legacy_wallbox')
+        self.manager.async_update_entry.assert_not_called()
+        await self.flow.async_step_legacy_wallbox({'wallbox_serial': 'BOX-B'})
+        data = self.manager.async_update_entry.call_args.kwargs['data']['wallboxes']
+        self.assertEqual(data['BOX-B']['identity'], 'TEST')
+        self.assertEqual(data['BOX-A']['identity'], 'BOX-A')
 
 
 if __name__ == "__main__":

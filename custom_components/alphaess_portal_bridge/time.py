@@ -17,6 +17,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .api import AuthenticationError, PortalConnectionError
+from .discovery import coordinators
 from .const import DOMAIN
 from .coordinator import AlphaESSWallboxCoordinator
 from .schedule import schedule_supported
@@ -26,13 +27,12 @@ from .entity import AlphaESSWallboxEntity, time_period, time_period_selected, ti
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry, async_add_entities: AddEntitiesCallback
 ) -> None:
-    coordinator: AlphaESSWallboxCoordinator = hass.data[DOMAIN][entry.entry_id]
-    entities = []
-    for index in range(3):
-        entities.append(AlphaESSTimePeriodTime(coordinator, entry, index, "start"))
-        entities.append(AlphaESSTimePeriodTime(coordinator, entry, index, "end"))
-    async_add_entities(entities)
-
+    for coordinator in coordinators(hass.data[DOMAIN][entry.entry_id]):
+        entities = []
+        for index in range(3):
+            entities.append(AlphaESSTimePeriodTime(coordinator, entry, index, "start"))
+            entities.append(AlphaESSTimePeriodTime(coordinator, entry, index, "end"))
+        async_add_entities(entities)
 
 class AlphaESSTimePeriodTime(AlphaESSWallboxEntity, TimeEntity):
     """Start/end times for G2T or a compatible G1T schedule period."""
