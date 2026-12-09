@@ -1,0 +1,71 @@
+name: Fehler melden / Report a bug
+description: Ein reproduzierbares Problem mit der AlphaESS Wallbox Bridge melden.
+title: "[Fehler]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke für die Rückmeldung! Deutsch und Englisch sind willkommen.
+        Allgemeine Supportfragen bitte im [Storion4you-Forum](https://www.storion4you.de/thread/2020-alphaess-wallbox-bridge-f%C3%BCr-home-assistant-vorstellung/) stellen. Dieses Formular ist für reproduzierbare Softwarefehler.
+        Bitte zuerst die [Fehlerbehebung](https://github.com/wfa001/SMILE-EVCT11/blob/main/docs/diagnose.md) prüfen.
+        Keine Passwörter, Kontaktdaten, vollständigen Seriennummern, Freigabelinks oder ungeprüften Diagnose-ZIPs öffentlich einstellen.
+  - type: input
+    id: bridge_version
+    attributes:
+      label: Installierte Bridge-Version / Bridge version
+      description: Genaue Version aus HACS oder Release-Tag. Die Anzeige 0.6.1 in Home Assistant allein unterscheidet Prereleases nicht.
+      placeholder: "z. B. 0.6.1.3 (Prerelease)"
+    validations:
+      required: true
+  - type: input
+    id: ha_version
+    attributes:
+      label: Home-Assistant-Version
+      placeholder: "z. B. 2026.12.1"
+    validations:
+      required: true
+  - type: input
+    id: model
+    attributes:
+      label: Wallbox-Modell / Model
+      description: Modellname aus der Geräteseite, keine Seriennummer.
+      placeholder: "z. B. SMILE-G3-EVCT11/S"
+    validations:
+      required: true
+  - type: dropdown
+    id: profile
+    attributes:
+      label: Portal-Profil / Portal profile
+      description: Wert des Diagnose-Sensors Portal-Profil.
+      options:
+        - G1T
+        - G2T
+        - Unbekannt / Unknown
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Schritte und Ergebnis / Steps and result
+      description: Was wurde geändert, was wurde erwartet und was ist tatsächlich passiert? Bei Ladeproblemen auch Fahrzeugmodell und Leistung/Status davor und danach nennen.
+      placeholder: |
+        1. ...
+        Erwartet: ...
+        Tatsächlich: ...
+    validations:
+      required: true
+  - type: input
+    id: time
+    attributes:
+      label: Zeitpunkt und Zeitzone / Time and time zone
+      placeholder: "z. B. 09.12.2026, 18:30 Uhr, Europe/Berlin"
+  - type: textarea
+    id: portal_comparison
+    attributes:
+      label: Vergleich mit AlphaESS-App/Portal / Portal comparison
+      description: Funktioniert dieselbe Aktion in der App? Welche Werte zeigt das Portal? Hardware-/Softwareversion und Anzahl der Wallboxen/Anlagen sind ebenfalls hilfreich.
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: Bereinigte Fehlermeldung / Sanitized error
+      description: Kurze bereinigte Fehlermeldung einfügen. Diagnose aus dem betroffenen Zeitraum aufbewahren und über Storion4you nach Absprache privat bereitstellen; keinen temporären Downloadlink hier eintragen.

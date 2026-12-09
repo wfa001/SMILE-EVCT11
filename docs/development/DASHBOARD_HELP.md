@@ -1,5 +1,7 @@
 # Paket 1: Kurze Dashboard-Hilfen
 
+> **Historische Entwicklungsnotiz.** Dieser Text beschreibt den damaligen Paketstand, nicht zwingend das aktuelle Release. Für die heutige Einrichtung und Bedienung siehe [Benutzeranleitung](../bedienung.md) und [Dokumentationsübersicht](../README.md).
+
 Allgemeine Erklärungen stehen zunächst eingeklappt direkt bei der passenden
 Einstellung. Ein Antippen oder Anklicken öffnet sie; zusätzliche Helfer-Entitäten
 oder Custom Cards sind nicht erforderlich. Die Umsetzung nutzt `<details>` und

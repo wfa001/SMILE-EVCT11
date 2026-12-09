@@ -1,0 +1,109 @@
+# Fehlerbehebung und Diagnose-ZIP
+
+[Übersicht](README.md) · [Installation](installation.md) · [Bedienung](bedienung.md)
+
+## Häufige Fragen
+
+| Problem | Was prüfen? |
+| --- | --- |
+| Nach dem Update erscheint die Integration nicht | Home Assistant vollständig neu starten. Bei manueller Installation den Pfad `custom_components/alphaess_portal_bridge` kontrollieren. |
+| Dashboard fehlt | Die Option **Wallbox-Bridge-Dashboard anzeigen** prüfen; gegebenenfalls Browseransicht neu laden. Die Integration kann unabhängig vom Dashboard funktionieren. |
+| Aufmerksamkeit erforderlich / Anmeldung abgelehnt | Die erneute Authentifizierung des vorhandenen Eintrags öffnen. Eine AlphaESS-Sperrfrist zuvor abwarten. Nicht löschen und laufend neu einrichten. |
+| Nach Wechselrichtertausch keine Verbindung | Ab 0.6.1.3 die automatische Geräteerkennung verwenden. Bei bereits pausierter Anmeldung einmal die Zugangsdaten erneut bestätigen. [Vorgehen](installation.md#nach-einem-wechselrichtertausch). |
+| Start/Stopp fehlen oder sind unavailable | Bei G2T **Manuell**, Fahrzeuganschluss, Ladestatus und Portal-Verbindung prüfen. Der Button-Zustand allein ist keine Ladebestätigung. |
+| App-Änderung erscheint verzögert | Die Bridge fragt die Cloud ab. Einstellungsintervall und Portal-Verzögerungen abwarten; Live-Status und Einstellungen haben unterschiedliche Abfragetakte. |
+| Heute geladen ist unbekannt | Profil und Datenquelle prüfen. G1T benötigt für den Ersatzwert eine eindeutig zugeordnete Anlage mit genau einer Wallbox und plausible Energiedaten. |
+| Letzte Ladung fehlt bei G1T | Erwartetes Verhalten: Die vorliegenden G1T-API-Antworten liefern keine Sitzungsenergie. |
+| Sieben-Tage-Diagramm fehlt oder ist leer | Verlaufshilfe öffnen. Recorder, Energiesensor und Langzeitstatistiken prüfen; nach neuer Einrichtung müssen erst Daten gesammelt werden. |
+| Werte widersprechen einem Ladebericht | AlphaESS erstellt Ladeberichte teilweise stark verzögert. Live-Tageswert, Sitzungswert und späteren Bericht nicht als identische Quellen behandeln. |
+
+## Portal-Verbindung und Wallbox-Diagnose unterscheiden
+
+**Wallbox Bridge Verbindung** bewertet den Zugriff auf die AlphaESS-Cloud. Sie ist kein direkter Test der Leitung zwischen Wechselrichter und Wallbox.
+
+**Status** und **Wallbox-Diagnose** werten die empfangene Geräteantwort aus. Eine erfolgreiche Live-Antwort ohne Statusangabe kann als fehlende Statusrückmeldung erkannt werden; die Kommunikationswarnung im Status erscheint nach zwei aufeinanderfolgenden solchen Antworten. Ein Cache-Treffer zählt nicht als neue Antwort. Daraus wird keine bestimmte elektrische Fehlerursache bewiesen.
+
+| Beobachtung | Bedeutung |
+| --- | --- |
+| Portal-Verbindung gestört/getrennt | Aktuelle Portalabfragen fehlen oder schlagen fehl. |
+| Keine Statusrückmeldung | Das Portal antwortet, liefert aber keinen verwertbaren Wallboxstatus. |
+| Wallbox meldet Störung | Eine auswertbare aktuelle Antwort meldet einen Fehlerstatus. |
+| 0 W | Kann bei Standby, beendetem Laden oder fehlender Ladefreigabe normal sein. |
+
+Vorhandene Energie- oder Verriegelungswerte allein beweisen keine aktive Gerätekommunikation. Nach Abfragefehlern können zuletzt empfangene Werte zunächst stehen bleiben. Bei nicht auswertbaren oder veralteten Daten gibt die Diagnose keine sichere Entwarnung.
+
+## Diagnose-ZIP herunterladen
+
+Die Bridge zeichnet standardmäßig bis zu **24 Stunden** API- und Bridge-Verlauf lokal auf. Dafür muss die entsprechende Option eingeschaltet sein. Es müssen nicht erst 24 Stunden vergehen: Der Export enthält den bis dahin vorhandenen Zeitraum und bei leerem Verlauf eine bereinigte Momentaufnahme.
+
+1. Den Fehler möglichst bei aktiver Aufzeichnung nachstellen. Uhrzeit, Einstellung und Aktion notieren.
+2. Als **Home-Assistant-Administrator** das Dashboard **Wallbox Bridge** öffnen.
+3. Unter **Einstellungen** auf **Diagnose als ZIP herunterladen** drücken. Eine zusätzliche Freigabe ist für diesen Dashboard-Download nicht nötig.
+4. Fortschrittsanzeige und anschließende Übertragung abwarten. Keinen zweiten Export parallel starten.
+5. Die Datei enthält Datum und Uhrzeit der Home-Assistant-Zeitzone, beispielsweise `alphaess-wallbox-diagnose_2026-12-09_18-30-00.zip`.
+
+Die Erstellung kann je nach aufgezeichnetem Datenumfang und Hardware dauern. Beim Export werden für eine passend zugeordnete Anlage mit genau einer Wallbox zusätzlich sieben Kalendertage Energie für die Diagnose abgefragt. Das macht aus dem lokalen 24-Stunden-Verlauf keine Sieben-Tage-Vollaufzeichnung.
+
+Für ein Ladeproblem sollte der gespeicherte Zeitraum die betroffene Ladung enthalten. Nach abgeschalteter Aufzeichnung oder längerer Wartezeit kann ein alter Fehler nicht nachträglich rekonstruiert werden.
+
+### Wenn das Dashboard ausgeschaltet ist
+
+1. Auf der Wallbox-Geräteseite **Erweiterte API-Diagnose freigeben** drücken.
+2. Über das Menü des Integrationseintrags die normale Home-Assistant-**Diagnose herunterladen**.
+3. Diese JSON-Datei als Text öffnen. Das Feld `advanced_archive_download` enthält den einmal nutzbaren Link; bei mehreren Wallboxen kann es innerhalb eines Wallbox-Abschnitts stehen.
+4. Den relativen Pfad an die eigene Home-Assistant-Adresse anhängen und im angemeldeten Administrator-Browser öffnen.
+
+Der Link gilt etwa **fünf Minuten**. Er ist selbst eine temporäre Freigabe: nicht öffentlich weitergeben. Bei Ablauf die Freigabe erneut auslösen und eine neue normale Diagnose herunterladen. Der normale JSON-Download und die erweiterte ZIP sind unterschiedliche Dateien.
+
+### Download schlägt fehl
+
+- Freien Speicher auf dem Home-Assistant-System prüfen. Für Aufzeichnung und ZIP-Erstellung wird lokaler Speicher benötigt.
+- Administratoranmeldung und Erreichbarkeit derselben Home-Assistant-Adresse prüfen.
+- Nach einem Frontend-Update die Dashboard-Seite vollständig neu laden; die mitgelieferte Downloadkarte muss aktuell sein.
+- Bei einem alten Freigabelink dessen Ablauf beachten. Bevorzugt den direkten Dashboard-Download verwenden.
+- Zeitpunkt und sichtbare Fehlermeldung notieren und die Home-Assistant-Protokolle der Bridge prüfen.
+
+## Was enthält die ZIP?
+
+| Datei | Inhalt |
+| --- | --- |
+| `diagnose.json` | Zusammenfassung und verfügbare Zusatzdiagnose |
+| `api-uebersicht.json` | Letzte bereinigte Antworten und letzte Fehler je Abfragetyp |
+| `api-verlauf.jsonl` | Zeitlicher Ablauf der Leseabfragen mit Status und Antwortverweis |
+| `api-momentaufnahme.json` | Zusätzliche bereinigte Momentaufnahme, wenn keine API-Leseereignisse im Export vorliegen |
+| `api-antworten.jsonl` | Bereinigte Portalantworten; identische Antworten werden nur einmal gespeichert |
+| `bridge-verlauf.jsonl` | Verarbeitung, ausgewählte Datenquellen und Bridge-Ereignisse |
+| `steuerung.jsonl` | Steuerungsaufrufe und Rückmeldungen |
+
+Ab 0.6.1.3 enthält der Export die Wallboxen des jeweiligen Konto-Eintrags. Gerätekennungen werden pseudonymisiert, damit Antworten trotzdem dem gleichen Gerät zugeordnet werden können. [Technische Details](technik.md#diagnosedaten).
+
+## Datenschutz und Weitergabe
+
+Die Diagnose wird **bereinigt und anonymisiert bzw. pseudonymisiert**: Bekannte Zugangsdaten und Tokens werden maskiert; bekannte persönliche Standort-, Installateur-, Netzwerk- und Installationsangaben entfernt oder entsprechend gefiltert. Das gilt beim Export auch für ältere gespeicherte Aufzeichnungen.
+
+Betriebsdaten wie Zeitpunkte, Lademodi, Leistung und Energiemengen bleiben erhalten. Neue oder unbekannte technische API-Felder sollen für die Fehlersuche sichtbar bleiben. Die ZIP ist deshalb eine technische Supportdatei und keine Zusicherung vollständiger Anonymität beliebiger künftiger API-Inhalte. Vor einer öffentlichen Veröffentlichung prüfen; für die Auswertung bevorzugt privat übermitteln. Passwörter und Freigabelinks nicht in ein öffentliches Issue kopieren.
+
+## Support über Storion4you
+
+Der Support zur Bridge findet im **[Storion4you-Projektthread](https://www.storion4you.de/thread/2020-alphaess-wallbox-bridge-f%C3%BCr-home-assistant-vorstellung/)** statt:
+
+1. Im Forum anmelden und im Projektthread das Problem mit den Angaben unten beschreiben. Zum Schreiben und für private Nachrichten ist ein Forumkonto erforderlich.
+2. Falls eine Diagnose benötigt wird, die ZIP aus dem betroffenen Zeitraum erstellen.
+3. Mit der im Thread antwortenden Unterstützungsperson die private Übergabe absprechen und die Datei über eine **private Nachricht/Konversation im Forum** senden.
+4. Wenn Dateigröße oder Forumrechte den Versand verhindern, im Thread nach einem geeigneten privaten Übertragungsweg fragen. Keine öffentlich zugänglichen Freigabelinks einstellen.
+
+Die Diagnose-Datei nicht ungeprüft an den öffentlichen Forenbeitrag anhängen. Eine automatische Übermittlung findet durch den Download nicht statt. GitHub Issues sind für nachvollziehbare Softwarefehler und Verbesserungsvorschläge gedacht; allgemeine Einrichtungs- und Supportfragen bitte im Forum stellen.
+
+## Einen hilfreichen Fehlerbericht schreiben
+
+Für einen Supportbeitrag im Forum sind hilfreich:
+
+- genaue installierte Release-/Prerelease-Version aus HACS und Home-Assistant-Version;
+- Wallbox-Modell, Portalprofil sowie Software-/Hardwareversion, soweit verfügbar;
+- erwartetes und tatsächliches Verhalten;
+- Schritte zur Wiederholung, betroffene Uhrzeit und Zeitzone;
+- Status und Leistung vor/nach der Aktion;
+- Fahrzeugmodell, falls der Fehler eine Ladung betrifft;
+- Ergebnis des Vergleichs mit AlphaESS-App/Portal.
+
+Für einen eingegrenzten Softwarefehler gibt es zusätzlich eine Vorlage unter [GitHub Issues](https://github.com/wfa001/SMILE-EVCT11/issues/new/choose). Die ZIP weiterhin privat bereitstellen. Eine ZIP allein ohne Fehlerbeschreibung macht die Zuordnung unnötig schwer.

@@ -1,5 +1,7 @@
 # Paket 5: Gerätefehler und Diagnoseübersicht
 
+> **Historische Entwicklungsnotiz.** Dieser Text beschreibt den damaligen Paketstand, nicht zwingend das aktuelle Release. Für die heutige Einrichtung und Bedienung siehe [Benutzeranleitung](../bedienung.md) und [Dokumentationsübersicht](../README.md).
+
 Die neue, nur lesbare Entität **Wallbox-Diagnose** (`diagnosis`) trennt drei
 Fragen: Ist die Portal-Verbindung nutzbar? Liegt eine aktuelle, auswertbare
 Statusrückmeldung vor? Meldet dieser Status eine Wallboxstörung?

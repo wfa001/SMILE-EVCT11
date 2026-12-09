@@ -1,5 +1,7 @@
 # Paket 4: Energiekacheln und Ladeverlauf
 
+> **Historische Entwicklungsnotiz.** Dieser Text beschreibt den damaligen Paketstand, nicht zwingend das aktuelle Release. Für die heutige Einrichtung und Bedienung siehe [Benutzeranleitung](../bedienung.md) und [Dokumentationsübersicht](../README.md).
+
 Die Grunddiagramme waren bereits vorhanden. Dieses Paket verbessert ihre
 Darstellung und die Prüfung der lokalen Voraussetzungen, ohne zusätzliche
 Cloud-Abfragen, Sensoren, Ladeautomationen oder nachträglich berechnete Zähler.

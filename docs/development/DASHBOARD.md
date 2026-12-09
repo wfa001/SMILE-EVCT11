@@ -1,5 +1,7 @@
 # Automatisches Dashboard – Entwicklungsentwurf
 
+> **Historische Entwicklungsnotiz.** Dieser Text beschreibt den damaligen Paketstand, nicht zwingend das aktuelle Release. Für die heutige Einrichtung und Bedienung siehe [Benutzeranleitung](../bedienung.md) und [Dokumentationsübersicht](../README.md).
+
 Nach einem Update auf diesen Zweig und dem Neustart von Home Assistant legt die
 Bridge automatisch den Seitenleisteneintrag **Wallbox Bridge** mit `mdi:ev-station`
 an. Es ist kein YAML-Import und keine manuelle Entitätszuordnung erforderlich.

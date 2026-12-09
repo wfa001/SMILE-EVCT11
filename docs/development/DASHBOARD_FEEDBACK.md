@@ -1,5 +1,7 @@
 # Paket 3: Datenalter und nachvollziehbare Rückmeldung
 
+> **Historische Entwicklungsnotiz.** Dieser Text beschreibt den damaligen Paketstand, nicht zwingend das aktuelle Release. Für die heutige Einrichtung und Bedienung siehe [Benutzeranleitung](../bedienung.md) und [Dokumentationsübersicht](../README.md).
+
 Das Dashboard zeigt unter der Verbindung eine kompakte Zeile mit dem Alter der
 Live- und Einstellungsabfragen. Die Uhrzeit beschreibt eine Portal-Abfrage, nicht
 den Messzeitpunkt der Wallbox. Bei G1T ohne separaten Live-Endpunkt wird nur das

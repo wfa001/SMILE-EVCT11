@@ -1,5 +1,7 @@
 # Paket 2: Dashboard nach bestätigten Gerätefähigkeiten
 
+> **Historische Entwicklungsnotiz.** Dieser Text beschreibt den damaligen Paketstand, nicht zwingend das aktuelle Release. Für die heutige Einrichtung und Bedienung siehe [Benutzeranleitung](../bedienung.md) und [Dokumentationsübersicht](../README.md).
+
 Die Anzeige folgt dem Portalprofil und gültigen, tatsächlich gelieferten Feldern.
 Ein Modellname allein schaltet keine Funktion frei. G1T/G2T bezeichnen hier
 Portal-Datenstrukturen, nicht automatisch eine Hardwaregeneration.
