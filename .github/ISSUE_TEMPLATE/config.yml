@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Anleitungen und Fehlerbehebung
+    url: https://github.com/wfa001/SMILE-EVCT11/blob/main/docs/README.md
+    about: Installation, Bedienung, Diagnose-ZIP und bekannte Grenzen.
+  - name: Storion4you-Community
+    url: https://www.storion4you.de/thread/2020-alphaess-wallbox-bridge-f%C3%BCr-home-assistant-vorstellung/
+    about: Erfahrungsaustausch zur AlphaESS Wallbox Bridge.

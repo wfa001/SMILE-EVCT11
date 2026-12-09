@@ -2,12 +2,29 @@
 
 ## Unveröffentlicht
 
+- README als kurze Projekt- und Einstiegshilfe neu aufgebaut; deutsche Benutzeranleitungen und englischen Schnellstart ergänzt.
+- Installation, Dashboard-Bedienung, Fehlerbehebung, Datenschutz und technische Details getrennt dokumentiert. Frühere Dashboard-Paketnotizen unter `docs/development/` eingeordnet.
+- Überholte Beta-/Berichtssensorhinweise und die frühere G1T-Standardintervallangabe in der Benutzeranleitung korrigiert.
+- Issue-/PR-Vorlagen und Beitragsleitfaden ergänzt. Keine Änderung an Integration, Entitäten oder Ladelogik.
+
+## 0.6.1.3 (Vorabversion)
+
+- Konto-Erkennung aller eindeutig zugeordneten Wallboxen, Anlagen und Wechselrichter. E-Mail/Benutzername und Passwort genügen; manuelle Seriennummern-Zuordnung bleibt optional.
+- Dieselbe Wallbox nach Wechselrichtertausch neu zuordnen und bestehende Geräte-/Entitätskennungen erhalten.
+- Geräteerkennung beim Start und ungefähr alle fünf Minuten. Fehlende Geräte bleiben erhalten; fehlerhafte Inventarabfragen ersetzen keine bestehenden Zuordnungen.
+- Status und Rückmeldungen je Wallbox getrennt; gemeinsame Schreibsperren je Wechselrichter schützen Einstellungen.
+- Dashboard und pseudonymisierte Diagnose berücksichtigen die Wallboxen des Konto-Eintrags. Die G1T-Energie-Schutzregeln bleiben bestehen.
+
+## 0.6.1.2 (Vorabversion)
+
 - G1T setzt schnelle Statusabfragen nach vorübergehendem HTTP 409 mit begrenzter Wartezeit fort; nur ein tatsächlich fehlender Endpunkt (404) deaktiviert sie.
 - Erweiterte Diagnose zeichnet vollständige bereinigte Tages-/Wochenenergieantworten einschließlich unbekannter Betriebsfelder auf; private Anlagen-URLs bleiben ausgespart.
 - Diagnose nennt die verwendete Energiequelle, Quelldatum und Abrufzeit und unterscheidet fehlende Tagesberichte von berichteter Nullenergie und ungültigen Werten.
 - Polling-Takt, laufende Abfrage und Wartezeit werden getrennt ausgewiesen. Gerätezeitstempelalter und HTTP-Antwortalter stehen separat zur Verfügung, ohne neue Warnschwellen.
 - Aufzeichnungsabschnitte und neue Verlaufseinträge erhalten Laufkennung und Code-Fingerabdruck. Zähler werden als Werte seit Coordinator-Start gekennzeichnet.
 - Installationsdatumsfelder werden auch aus alten Aufzeichnungen beim Export entfernt. G1T erhält keine Software-Phasenumschaltung.
+
+## 0.6.1.1 (Vorabversion)
 
 - Neuer Sensor „Ladebefehl-Rückmeldung“ für G1T und G2T mit Vorgangsnummer, Befehl, Zeitpunkten und Fehlergrund. Start/Stopp unterscheidet Portalannahme und eine anschließend beobachtete Ausführung. Nach 120 Sekunden ohne passende Rückmeldung wird „Nicht bestätigt“ angezeigt. Der Sensor bleibt bei Verbindungsproblemen auslesbar.
 - Rücklesung während einer ausstehenden Bestätigung, Anzeige im Dashboard und Aufzeichnung im erweiterten Diagnoseverlauf.

@@ -1,0 +1,33 @@
+name: Verbesserung vorschlagen / Feature request
+description: Eine hilfreiche Funktion oder eine verständlichere Anleitung vorschlagen.
+title: "[Vorschlag]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Deutsch und Englisch sind willkommen. Bitte vorhandene Issues und die Dokumentation prüfen.
+        Die Bridge nutzt die AlphaESS-Cloud. Ein Vorschlag allein bestätigt keine API-Fähigkeit oder lokale Steuerungsmöglichkeit.
+  - type: textarea
+    id: problem
+    attributes:
+      label: Welches Problem soll gelöst werden? / Problem
+      description: Den konkreten Anwendungsfall beschreiben.
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Gewünschtes Verhalten / Proposed behavior
+      description: Was soll aus Benutzersicht einfacher oder möglich werden?
+    validations:
+      required: true
+  - type: input
+    id: setup
+    attributes:
+      label: Betroffene Geräte oder Dokumentation / Affected setup
+      placeholder: "z. B. G1T, G2T, Dashboard, Einrichtung oder Diagnose"
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Vorhandene Informationen / Additional information
+      description: Beispielsweise eine Herstellerquelle oder eine bereinigte Beobachtung aus dem Portal. Keine privaten Daten oder Zugangsdaten veröffentlichen.
