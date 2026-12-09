@@ -4,9 +4,11 @@
 
 Fehlerberichte, verständlichere Anleitungen und Rückmeldungen zu weiteren G1T-/G2T-Installationen helfen. Deutsch und Englisch sind willkommen.
 
-## Fehler melden oder eine Funktion vorschlagen
+## Support, Fehlerberichte und Vorschläge
 
-Zuerst die [Fehlerbehebung](docs/diagnose.md) und vorhandene [Issues](https://github.com/wfa001/SMILE-EVCT11/issues) prüfen. Anschließend die passende [Vorlage](https://github.com/wfa001/SMILE-EVCT11/issues/new/choose) verwenden.
+**Support zur Einrichtung und Bedienung findet im [Storion4you-Forum](https://www.storion4you.de/thread/2020-alphaess-wallbox-bridge-f%C3%BCr-home-assistant-vorstellung/) statt.** Diagnose-ZIPs nach Absprache per privater Nachricht/Konversation an die antwortende Unterstützungsperson senden. [Supportablauf](docs/diagnose.md#support-über-storion4you).
+
+Für reproduzierbare Softwarefehler und Verbesserungsvorschläge zuerst die [Fehlerbehebung](docs/diagnose.md) und vorhandene [Issues](https://github.com/wfa001/SMILE-EVCT11/issues) prüfen. Anschließend die passende [Vorlage](https://github.com/wfa001/SMILE-EVCT11/issues/new/choose) verwenden.
 
 Für Fehler: genaue installierte Version, Home-Assistant-Version, Modell/Portalprofil, Uhrzeit/Zeitzone, Schritte sowie erwartetes und tatsächliches Verhalten nennen. Eine Diagnose möglichst aus dem betroffenen Zeitraum erstellen. Keine Passwörter, Kontaktdaten oder temporären Downloadlinks öffentlich einstellen. ZIP-Dateien bevorzugt privat übermitteln.
 

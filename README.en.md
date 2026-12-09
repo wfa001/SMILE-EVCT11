@@ -1,5 +1,9 @@
 # AlphaESS Wallbox Bridge for Home Assistant
 
+[![Stable release](https://img.shields.io/github/v/release/wfa001/SMILE-EVCT11?label=Release)](https://github.com/wfa001/SMILE-EVCT11/releases/latest)
+[![MIT license](https://img.shields.io/github/license/wfa001/SMILE-EVCT11)](LICENSE)
+[![Automated code tests](https://github.com/wfa001/SMILE-EVCT11/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/wfa001/SMILE-EVCT11/actions/workflows/validate.yml)
+
 **Home Assistant custom integration for AlphaESS SMILE EV chargers, installed through HACS.** Monitor charging power, charging status and energy; select the wallbox's PV charging modes and schedules from an automatically generated dashboard.
 
 Supports the AlphaESS customer portal profiles **G1T** and **G2T**, including **SMILE-EVCT11** and **SMILE-G3-EVCT11/S**. This community project is not an official AlphaESS integration.
@@ -38,7 +42,8 @@ The documentation covers features through prerelease 0.6.1.3. Earlier releases d
 - [Dashboard, charging modes and automation feedback](docs/bedienung.md)
 - [Troubleshooting and diagnostic ZIP](docs/diagnose.md)
 - [Technical details and test coverage](docs/technik.md)
-- [Report a bug or suggest a feature](https://github.com/wfa001/SMILE-EVCT11/issues/new/choose) — English reports are welcome.
+- [User support: Storion4you forum](https://www.storion4you.de/thread/2020-alphaess-wallbox-bridge-f%C3%BCr-home-assistant-vorstellung/) — describe the problem in the project thread; share a diagnostic ZIP privately with the responding support person after agreeing how to send it. Do not post passwords or temporary download links.
+- [Report a reproducible software bug or suggest a feature](https://github.com/wfa001/SMILE-EVCT11/issues/new/choose) — English reports are welcome.
 - [Contributing](CONTRIBUTING.md)
 
 Community project by **wfa001 / Wolfgang**, with G2T extensions initiated and practically tested by **Kavino** from the [Storion4you community](https://www.storion4you.de/thread/2020-alphaess-wallbox-bridge-f%C3%BCr-home-assistant-vorstellung/). [MIT license](LICENSE) · [Project attribution](README.md#projekt-und-lizenz).

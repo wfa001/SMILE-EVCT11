@@ -5,6 +5,10 @@
   <img src="custom_components/alphaess_portal_bridge/brand/logo@2x.png" alt="AlphaESS Wallbox Bridge – Home Assistant Integration für SMILE EVCT11, G1T und G2T" width="640">
 </picture>
 
+[![Stabiles Release](https://img.shields.io/github/v/release/wfa001/SMILE-EVCT11?label=Release)](https://github.com/wfa001/SMILE-EVCT11/releases/latest)
+[![MIT-Lizenz](https://img.shields.io/github/license/wfa001/SMILE-EVCT11)](LICENSE)
+[![Automatische Code-Tests](https://github.com/wfa001/SMILE-EVCT11/actions/workflows/validate.yml/badge.svg?branch=main)](https://github.com/wfa001/SMILE-EVCT11/actions/workflows/validate.yml)
+
 **AlphaESS-Wallbox in Home Assistant bedienen: Ladeleistung, Ladestatus, PV-Lademodi, Zeitfenster und Ladeenergie in einem automatisch eingerichteten Dashboard.**
 
 Die Community-Integration verbindet **AlphaESS SMILE-EVCT11** und **SMILE-G3-EVCT11/S** über die AlphaESS-Kundenportal-API mit Home Assistant. Sie unterstützt die Portalprofile **G1T und G2T** und lässt sich über **HACS** installieren.
@@ -70,10 +74,12 @@ Mehrgeräte-Konstellationen sind mit simulierten API-Antworten geprüft; ein ent
 
 ## Hilfe und Mitarbeit
 
+- **Support und Fragen:** [Storion4you – AlphaESS Wallbox Bridge](https://www.storion4you.de/thread/2020-alphaess-wallbox-bridge-f%C3%BCr-home-assistant-vorstellung/).
 - **Problem lösen:** [Fehlerbehebung und Diagnose-ZIP](docs/diagnose.md).
-- **Fehler melden:** [GitHub Issues](https://github.com/wfa001/SMILE-EVCT11/issues/new/choose).
-- **Austausch:** [Storion4you – AlphaESS Wallbox Bridge](https://www.storion4you.de/thread/2020-alphaess-wallbox-bridge-f%C3%BCr-home-assistant-vorstellung/).
+- **Reproduzierbaren Softwarefehler melden:** [GitHub Issues](https://github.com/wfa001/SMILE-EVCT11/issues/new/choose).
 - **Verbesserung vorschlagen:** [Beitragsleitfaden](CONTRIBUTING.md).
+
+**Support findet im Storion4you-Forum statt.** Im verlinkten Projektthread das Problem beschreiben. Diagnose-ZIPs nach Absprache per privater Nachricht/Konversation an die dort antwortende Unterstützungsperson senden; keine Zugangsdaten oder Freigabelinks veröffentlichen. [Vorgehen und nötige Angaben](docs/diagnose.md#support-über-storion4you).
 
 ## Projekt und Lizenz
 

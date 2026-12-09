@@ -6,6 +6,7 @@ body:
     attributes:
       value: |
         Danke für die Rückmeldung! Deutsch und Englisch sind willkommen.
+        Allgemeine Supportfragen bitte im [Storion4you-Forum](https://www.storion4you.de/thread/2020-alphaess-wallbox-bridge-f%C3%BCr-home-assistant-vorstellung/) stellen. Dieses Formular ist für reproduzierbare Softwarefehler.
         Bitte zuerst die [Fehlerbehebung](https://github.com/wfa001/SMILE-EVCT11/blob/main/docs/diagnose.md) prüfen.
         Keine Passwörter, Kontaktdaten, vollständigen Seriennummern, Freigabelinks oder ungeprüften Diagnose-ZIPs öffentlich einstellen.
   - type: input
@@ -67,4 +68,4 @@ body:
     id: diagnostics
     attributes:
       label: Bereinigte Fehlermeldung / Sanitized error
-      description: Kurze bereinigte Fehlermeldung einfügen. Diagnose aus dem betroffenen Zeitraum aufbewahren und bei Bedarf privat bereitstellen; keinen temporären Downloadlink hier eintragen.
+      description: Kurze bereinigte Fehlermeldung einfügen. Diagnose aus dem betroffenen Zeitraum aufbewahren und über Storion4you nach Absprache privat bereitstellen; keinen temporären Downloadlink hier eintragen.

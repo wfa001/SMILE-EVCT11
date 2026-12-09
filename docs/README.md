@@ -12,7 +12,8 @@
 | ein Update installieren oder den Wechselrichter neu zuordnen | [Updates und Wechselrichtertausch](installation.md#updates) |
 | eine Störung verstehen oder eine Diagnose-ZIP erstellen | [Fehlerbehebung und Diagnose](diagnose.md) |
 | die API, Datenquellen und Grenzen genauer verstehen | [Technischer Hintergrund](technik.md) |
-| einen Fehler oder eine Verbesserung melden | [Mitarbeiten](../CONTRIBUTING.md) |
+| Hilfe zur eigenen Installation bekommen | [Support im Storion4you-Forum](diagnose.md#support-über-storion4you) |
+| einen Softwarefehler oder eine Verbesserung melden | [Mitarbeiten](../CONTRIBUTING.md) |
 
 Die Anleitung beschreibt den aktuellen Code einschließlich der ab Prerelease **0.6.1.3** hinzugekommenen Konto-Erkennung. Ältere Releases können abweichen. Den Veröffentlichungsstand unter [Releases](https://github.com/wfa001/SMILE-EVCT11/releases) prüfen.
 

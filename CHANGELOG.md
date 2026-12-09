@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Storion4you als zentralen Supportweg mit privater Diagnoseübergabe dokumentiert; Release-, Lizenz- und Code-Test-Badges auf den Einstiegsseiten ergänzt.
 - README als kurze Projekt- und Einstiegshilfe neu aufgebaut; deutsche Benutzeranleitungen und englischen Schnellstart ergänzt.
 - Installation, Dashboard-Bedienung, Fehlerbehebung, Datenschutz und technische Details getrennt dokumentiert. Frühere Dashboard-Paketnotizen unter `docs/development/` eingeordnet.
 - Überholte Beta-/Berichtssensorhinweise und die frühere G1T-Standardintervallangabe in der Benutzeranleitung korrigiert.

@@ -83,9 +83,20 @@ Die Diagnose wird **bereinigt und anonymisiert bzw. pseudonymisiert**: Bekannte 
 
 Betriebsdaten wie Zeitpunkte, Lademodi, Leistung und Energiemengen bleiben erhalten. Neue oder unbekannte technische API-Felder sollen für die Fehlersuche sichtbar bleiben. Die ZIP ist deshalb eine technische Supportdatei und keine Zusicherung vollständiger Anonymität beliebiger künftiger API-Inhalte. Vor einer öffentlichen Veröffentlichung prüfen; für die Auswertung bevorzugt privat übermitteln. Passwörter und Freigabelinks nicht in ein öffentliches Issue kopieren.
 
+## Support über Storion4you
+
+Der Support zur Bridge findet im **[Storion4you-Projektthread](https://www.storion4you.de/thread/2020-alphaess-wallbox-bridge-f%C3%BCr-home-assistant-vorstellung/)** statt:
+
+1. Im Forum anmelden und im Projektthread das Problem mit den Angaben unten beschreiben. Zum Schreiben und für private Nachrichten ist ein Forumkonto erforderlich.
+2. Falls eine Diagnose benötigt wird, die ZIP aus dem betroffenen Zeitraum erstellen.
+3. Mit der im Thread antwortenden Unterstützungsperson die private Übergabe absprechen und die Datei über eine **private Nachricht/Konversation im Forum** senden.
+4. Wenn Dateigröße oder Forumrechte den Versand verhindern, im Thread nach einem geeigneten privaten Übertragungsweg fragen. Keine öffentlich zugänglichen Freigabelinks einstellen.
+
+Die Diagnose-Datei nicht ungeprüft an den öffentlichen Forenbeitrag anhängen. Eine automatische Übermittlung findet durch den Download nicht statt. GitHub Issues sind für nachvollziehbare Softwarefehler und Verbesserungsvorschläge gedacht; allgemeine Einrichtungs- und Supportfragen bitte im Forum stellen.
+
 ## Einen hilfreichen Fehlerbericht schreiben
 
-Unter [GitHub Issues](https://github.com/wfa001/SMILE-EVCT11/issues/new/choose) gibt es eine Vorlage. Hilfreich sind:
+Für einen Supportbeitrag im Forum sind hilfreich:
 
 - genaue installierte Release-/Prerelease-Version aus HACS und Home-Assistant-Version;
 - Wallbox-Modell, Portalprofil sowie Software-/Hardwareversion, soweit verfügbar;
@@ -95,4 +106,4 @@ Unter [GitHub Issues](https://github.com/wfa001/SMILE-EVCT11/issues/new/choose) 
 - Fahrzeugmodell, falls der Fehler eine Ladung betrifft;
 - Ergebnis des Vergleichs mit AlphaESS-App/Portal.
 
-Die Diagnose-ZIP privat bereitstellen, wenn sie zur Auswertung benötigt wird. Eine ZIP allein ohne Fehlerbeschreibung macht die Zuordnung unnötig schwer.
+Für einen eingegrenzten Softwarefehler gibt es zusätzlich eine Vorlage unter [GitHub Issues](https://github.com/wfa001/SMILE-EVCT11/issues/new/choose). Die ZIP weiterhin privat bereitstellen. Eine ZIP allein ohne Fehlerbeschreibung macht die Zuordnung unnötig schwer.
