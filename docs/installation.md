@@ -44,6 +44,8 @@ Danach erscheint in der Seitenleiste **Wallbox Bridge**. Bei mehreren Wallboxen 
 
 ### Erste Kontrolle
 
+[So sieht die eingerichtete Integration aus](screenshots.md#integration-unter-geräte-und-dienste).
+
 - Auf der Geräteseite stimmen Modell und **Seriennummer der Wallbox** mit dem Portal überein.
 - Der Diagnose-Sensor **Portal-Profil** zeigt `g1T` oder `g2T`.
 - Status und Ladeleistung werden geliefert. **0 W bei nicht ladendem Fahrzeug ist normal.**

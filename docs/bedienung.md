@@ -4,6 +4,8 @@
 
 ## Das automatische Dashboard
 
+[Original-Screenshots: Wallbox, Verlauf, Zeitfenster und Geräteseite](screenshots.md).
+
 Die Seitenleiste **Wallbox Bridge** öffnet die zur Wallbox passenden Ansichten. Bei mehreren Wallboxen zuerst ein Gerät auswählen. Nicht unterstützte oder vom Portal nicht zuverlässig gelieferte Einstellungen werden nicht als nutzbare Bedienung dargestellt.
 
 | Ansicht | Inhalt |

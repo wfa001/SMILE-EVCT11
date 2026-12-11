@@ -23,6 +23,12 @@ For an update, keep the existing integration entry and restart Home Assistant. I
 
 The documentation covers features through prerelease 0.6.1.3. Earlier releases differ. Check the installed version in HACS; the Home Assistant integration dialog may still show manifest version `0.6.1`. Code on `main` and the selected HACS release need not be identical.
 
+## Dashboard preview
+
+<img src="docs/assets/screenshots/dashboard-wallbox.png" alt="AlphaESS Wallbox Bridge dashboard in Home Assistant with charging power, energy and G2T controls" width="900">
+
+Original G2T example with scheduled charging selected. Manual start/stop controls are intentionally not shown in that mode. [More screenshots: history, schedules and device page](docs/screenshots.md).
+
 ## Features and limits
 
 - Charging power/status, daily energy, schedules, device settings and a charging history dashboard.

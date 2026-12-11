@@ -4,6 +4,8 @@
 
 ## Für den Einstieg
 
+[Dashboard und Geräteseite in Bildern ansehen](screenshots.md).
+
 | Ich möchte … | Passende Anleitung |
 | --- | --- |
 | die Bridge installieren und mein Konto verbinden | [Installation und Einrichtung](installation.md) |

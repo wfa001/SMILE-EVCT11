@@ -30,6 +30,19 @@ Home Assistant custom integration for AlphaESS EV chargers: SMILE EVCT11, G1T/G2
 
 Schon installiert? **Den bestehenden Integrationseintrag behalten.** Nach dem Update Home Assistant neu starten. [Update und erneute Anmeldung](docs/installation.md#updates).
 
+## Ein Blick ins Dashboard
+
+<img src="docs/assets/screenshots/dashboard-wallbox.png" alt="AlphaESS Wallbox Bridge für Home Assistant mit Leistungstacho, Ladeenergie und G2T-Bedienung" width="900">
+
+G2T-Beispiel im zeitgesteuerten Betrieb. Die Anzeige folgt den Gerätefähigkeiten; Start/Stopp werden bei G2T nur unter **Manuell** angeboten. [Weitere Screenshots: Verlauf, Zeitfenster und Geräteseite](docs/screenshots.md).
+
+<details>
+<summary>Ladeverlauf ansehen</summary>
+
+![AlphaESS Wallbox Ladeverlauf mit Leistungskurve, Status und täglicher Ladeenergie](docs/assets/screenshots/dashboard-verlauf.png)
+
+</details>
+
 ## Was bietet die Bridge?
 
 - **Automatisches Dashboard:** Leistungstacho, Energieanzeigen, Ladeverlauf, Zeitfenster und Geräteeinstellungen.
