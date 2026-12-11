@@ -2,7 +2,7 @@
 
 ## Unveröffentlicht
 
-- Aktuelle G2T-Originalscreenshots auf den Einstiegsseiten und in einer Bilderübersicht ergänzt. Verwendet werden ausschließlich Aufnahmen ohne sichtbare Seriennummern.
+- Aktuelle G2T-Screenshots auf den Einstiegsseiten und in einer Bilderübersicht ergänzt, einschließlich Einstellungen, Sensoren, Konfiguration und Diagnose. Verlauf und Zeitfenster ohne verdeckende Headerleiste; ausschließlich Aufnahmen ohne sichtbare Seriennummern.
 - Storion4you als zentralen Supportweg mit privater Diagnoseübergabe dokumentiert; Release-, Lizenz- und Code-Test-Badges auf den Einstiegsseiten ergänzt.
 - README als kurze Projekt- und Einstiegshilfe neu aufgebaut; deutsche Benutzeranleitungen und englischen Schnellstart ergänzt.
 - Installation, Dashboard-Bedienung, Fehlerbehebung, Datenschutz und technische Details getrennt dokumentiert. Frühere Dashboard-Paketnotizen unter `docs/development/` eingeordnet.
