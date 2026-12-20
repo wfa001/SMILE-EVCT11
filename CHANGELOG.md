@@ -2,6 +2,10 @@
 
 ## Unveröffentlicht
 
+- G2T: „Aktuelle Ladung“ nutzt den schnellen API-Zähler `sessionChargingAmount`, wenn geliefert, und folgt dessen Nullwert nach Stopp. Bestehende Entitätskennung bleibt erhalten; ältere Antworten nutzen weiterhin den verzögerten Sitzungswert.
+- G2T: „Letzte Ladung“ erhält den letzten positiven schnellen Wert beim Stopp und schützt ihn vor niedrigeren verzögerten Zwischenständen; Wiederherstellung und spätere Abschlusswerte berücksichtigt.
+- Diagnose nennt die ausgewählte Sitzungsquelle und unterscheidet fehlende, ungültige und Nullwerte; G1T erhält weiterhin keine Sitzungsentitäten.
+
 - Aktuelle G2T-Screenshots auf den Einstiegsseiten und in einer Bilderübersicht ergänzt, einschließlich Einstellungen, Sensoren, Konfiguration und Diagnose. Verlauf und Zeitfenster ohne verdeckende Headerleiste; ausschließlich Aufnahmen ohne sichtbare Seriennummern.
 - Storion4you als zentralen Supportweg mit privater Diagnoseübergabe dokumentiert; Release-, Lizenz- und Code-Test-Badges auf den Einstiegsseiten ergänzt.
 - README als kurze Projekt- und Einstiegshilfe neu aufgebaut; deutsche Benutzeranleitungen und englischen Schnellstart ergänzt.

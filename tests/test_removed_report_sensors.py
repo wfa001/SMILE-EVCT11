@@ -51,7 +51,7 @@ class G1TSessionSensorTests(unittest.TestCase):
             registered = []
             asyncio.run(namespace["async_setup_entry"](hass, entry, registered.extend))
             self.assertIn(namespace["AlphaESSWallboxDailyEnergySensor"].return_value, registered)
-            for sensor in ("AlphaESSWallboxEnergySensor", "AlphaESSWallboxLastChargeSensor"):
+            for sensor in ("AlphaESSWallboxSessionEnergySensor", "AlphaESSWallboxLastChargeSensor"):
                 self.assertEqual(namespace[sensor].return_value in registered, include_session)
 
     def test_cleanup_is_limited_to_g1t_and_to_the_current_config_entry(self):

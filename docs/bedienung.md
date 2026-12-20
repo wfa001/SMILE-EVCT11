@@ -72,10 +72,12 @@ Die **OBC-Phasenwahl** bei G2T ist eine gespeicherte Sollwahl für das Onboard-L
 | Anzeige | Bedeutung |
 | --- | --- |
 | **Heute geladen** | Tagesenergie. Bei G2T aus dem gemeldeten Live-Tageszähler; G1T kann die Energiebilanz einer eindeutig zugeordneten Anlage mit genau einer Wallbox verwenden. |
-| **Aktuelle / letzte Ladesitzung** | G2T-Live-Sitzungswert, der vom Portal auch zurückgesetzt oder nach Ladeende korrigiert werden kann. |
+| **Aktuelle Ladung** (bisher „Aktuelle / letzte Ladesitzung“) | G2T: `sessionChargingAmount`, wenn das Feld geliefert wird. Der laufende Zähler geht nach Stopp laut API auf 0. Ohne dieses Feld bleibt `lastChargingAmount` als verzögerter aktueller/letzter Sitzungswert der Rückfallweg; die Quelle steht im Attribut. |
 | **Letzte Ladung** | Letzter positiver G2T-Sitzungswert, lokal gespeichert. Verspätete Portal-Korrekturen werden übernommen; der Wert bleibt bei Tageswechsel und Neustart erhalten. |
 
 G1T liefert nach den vorliegenden API-Daten keine Sitzungsenergie. Die beiden Sitzungsentitäten werden deshalb nicht angeboten. Energie wird nicht aus der Ladeleistung geschätzt. Die Tagesenergie einer Anlage wird nicht auf mehrere Wallboxen verteilt.
+
+Die Entitätskennung der aktuellen Ladung bleibt erhalten; ein individuell vergebener Name kann weiterhin die alte Bezeichnung zeigen. Die Änderung der Bedeutung kann bestehende Automationen betreffen, die den bisherigen Sitzungswert nach Ladeende verwendeten: dafür „Letzte Ladung“ verwenden. Ein explizit ungültiger schneller Zähler wird nicht durch einen anderen Wert verdeckt. „Letzte Ladung“ behält bei einem schnellen Zählerreset dessen letzten positiven Wert; ein älterer niedriger Zwischenstand überschreibt ihn nicht. Höhere Abschlusswerte werden nachgeliefert übernommen, sofern sie nicht dem gespeicherten Wert vor Ladebeginn entsprechen. Ohne eindeutige Sitzungskennung bleibt die Zuordnung konservativ; kurze Unterbrechungen gelten nicht als sicherer Nachweis einer abgeschlossenen Stecksitzung.
 
 Ladeberichte können stark verzögert erscheinen. Sie ersetzen keinen aktuellen Live-Energiezähler. Die früheren zusätzlichen Berichtssensoren gehören nicht mehr zur aktuellen Bedienoberfläche.
 

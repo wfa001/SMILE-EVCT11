@@ -74,6 +74,7 @@ class HistoryTests(unittest.TestCase):
         self.assertFalse(any(card.get("entity") == "sensor.live" for card in overview))
         current = next(card for card in overview if "Energiewert ausstehend" in card.get("card", {}).get("content", ""))
         self.assertEqual(current["conditions"][0]["state"], "Lädt")
+        self.assertIn("states('sensor.live') | float(none)", current["card"]["content"])
 
     def test_only_daily_counter_supplies_statistics(self):
         config=builder.build_dashboard([builder.WallboxDashboard('A','Garage','g2T',

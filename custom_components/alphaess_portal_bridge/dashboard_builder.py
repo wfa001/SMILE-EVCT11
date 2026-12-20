@@ -251,8 +251,11 @@ def build_wallbox_views(box: WallboxDashboard, *, prefix: str = "",
             left.append(_available(card, entity) if g1 else card)
     if last_completed and (status_entity := e.get("status")):
         pending = "**Aktuelle Ladung:** Energiewert ausstehend"
+        current = e.get("last_energy")
+        reading = (f"states('{current}') | float(none)" if current
+                   else f"state_attr('{last_completed}', 'Aktuelle Ladung (kWh)')")
         left.append(_condition(_note(
-            f"{{% set kwh = state_attr('{last_completed}', 'Aktuelle Ladung (kWh)') %}}"
+            f"{{% set kwh = {reading} %}}"
             f"{{{{ {json.dumps(pending)} if kwh is none else "
             "'**Aktuelle Ladung:** ' ~ (kwh | string | replace('.', ',')) ~ ' kWh' }}"
         ), status_entity, "Lädt"))
@@ -263,7 +266,9 @@ def build_wallbox_views(box: WallboxDashboard, *, prefix: str = "",
         if last_completed:
             energy_help.append(
                 "**Letzte Ladung:** Zuletzt gemeldeter Sitzungswert, lokal gespeichert. "
-                "Das Portal kann den Wert nach Ladeende noch aktualisieren."
+                "Das Portal kann den Wert nach Ladeende noch aktualisieren. "
+                "Aktuelle Ladung zeigt den laufenden Portalzähler; nach Stopp kann er 0 sein. "
+                "Liefert das Portal nur den älteren Sitzungswert, kann die Anzeige verzögert sein."
             )
         elif session:
             energy_help.append("**Ladesitzung:** Live-Wert der aktuellen oder letzten Sitzung.")

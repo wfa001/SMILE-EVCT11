@@ -35,7 +35,7 @@ _G2T_SETTINGS = (
 _LIVE_FIELDS = (
     "status", "chargingStatus", "state", "power", "chargingPower",
     "currentPower", "realPower", "chargingAmount",
-    "lastChargingAmount", "gunIsLock", "voltage", "current",
+    "lastChargingAmount", "sessionChargingAmount", "gunIsLock", "voltage", "current",
     "phase", "faultCode",
 )
 _REPORT_FIELDS = ("beginDate", "endDate", "chargingCapacity", "chargingWorkModel")
@@ -142,6 +142,25 @@ def _device_timestamp_age(status) -> int | None:
         return None
 
 
+def _session_energy_diagnostics(generation, status, source):
+    """Describe source availability without exposing energy or personal values."""
+    if generation != "g2T":
+        return {"current_source": None, "result": "not_provided_for_profile"}
+    if source != "real_status" or not isinstance(status, dict):
+        return {"current_source": None, "result": "no_live_status"}
+    key = "sessionChargingAmount" if "sessionChargingAmount" in status else "lastChargingAmount"
+    raw = status.get(key)
+    try:
+        value = float(raw) if type(raw) in (int, float, str) else None
+    except (ValueError, OverflowError):
+        value = None
+    result = ("missing" if key not in status else "invalid" if value is None
+              or not isfinite(value) or value < 0 else "reported_zero" if value == 0
+              else "reported_positive")
+    return {"current_source": key, "result": result,
+            "legacy_fallback": key == "lastChargingAmount"}
+
+
 def _report_diagnostics(items, today) -> dict:
     matching = [item for item in items if isinstance(item, dict)
                 and isinstance(item.get("beginDate"), str)
@@ -239,6 +258,8 @@ async def async_get_config_entry_diagnostics(
             "available_fields": _present_fields(status, _LIVE_FIELDS),
             "diagnostic_field_names": _diagnostic_field_names(status),
         },
+        "session_energy": _session_energy_diagnostics(
+            generation, status, data.get("wallbox_status_source")),
         "charge_report": {
             "available_fields": _present_fields(report, _REPORT_FIELDS),
             **_report_diagnostics(getattr(coordinator.api, "_report_items_cache", []),
