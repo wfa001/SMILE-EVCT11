@@ -88,7 +88,7 @@ async def async_setup_entry(
         ]
         if (getattr(coordinator, "entity_profile", None) or coordinator.api.wallbox_generation(coordinator.data)) == "g2T":
             sensors.extend((
-                AlphaESSWallboxEnergySensor(coordinator, entry, "Aktuelle / letzte Ladesitzung", "lastChargingAmount", "last_energy"),
+                AlphaESSWallboxSessionEnergySensor(coordinator, entry),
                 AlphaESSWallboxLastChargeSensor(coordinator, entry),
             ))
         async_add_entities(sensors)
@@ -237,7 +237,7 @@ class AlphaESSWallboxStatusSensor(AlphaESSWallboxEntity, SensorEntity):
             )
         allowed_keys = {
             "status", "chargingStatus", "state", "power", "chargingPower",
-            "currentPower", "realPower", "mode", "chargeMode", "chargingMode",
+            "currentPower", "realPower", "sessionChargingAmount", "mode", "chargeMode", "chargingMode",
             "strategy", "current", "voltage", "phase", "energy", "sessionEnergy",
             "chargingAmount", "lastChargingAmount", "gunIsLock", "startTime", "endTime",
             "faultCode",
@@ -361,8 +361,9 @@ class AlphaESSWallboxEnergySensor(AlphaESSWallboxEntity, SensorEntity):
         self, data: dict[str, Any], status: dict[str, Any], value: float | None, history
     ) -> None:
         """Log changes to the selected API field and its resulting sensor value."""
-        raw = status.get(self._key)
-        if self._key not in status:
+        selected_key = getattr(self, "_value_field", self._key)
+        raw = status.get(selected_key)
+        if selected_key not in status:
             field = "missing"
         elif raw is None:
             field = "null"
@@ -385,7 +386,7 @@ class AlphaESSWallboxEnergySensor(AlphaESSWallboxEntity, SensorEntity):
                      and (_finite_energy(raw) is None or _finite_energy(raw) < 0)
                      and site_reading is not None and value is not None)
         value_source = "site_energy" if uses_site else source
-        value_field = "evCharge.load" if uses_site else self._key
+        value_field = "evCharge.load" if uses_site else selected_key
         source_day = site_reading[0] if uses_site else None
         fetched_at = data.get("site_daily_energy_fetched_at") if uses_site else None
         trace = (source, wallbox_status, field, value, value_source, value_field, source_day)
@@ -416,13 +417,55 @@ class AlphaESSWallboxEnergySensor(AlphaESSWallboxEntity, SensorEntity):
         }
 
 
+class AlphaESSWallboxSessionEnergySensor(AlphaESSWallboxEnergySensor):
+    """Use the explicit running counter when supplied; retain legacy compatibility."""
+
+    def __init__(self, coordinator, entry):
+        # Preserve the registry key and therefore existing entity IDs/history.
+        super().__init__(coordinator, entry, "Aktuelle Ladung", "lastChargingAmount", "last_energy")
+        self._value_field = self._key
+
+    def _energy_value(self, data, status):
+        generation, _ = settings_object(self.coordinator)
+        self._value_field = self._key
+        if (generation == "g2T" and data.get("wallbox_status_source") == "real_status"
+                and "sessionChargingAmount" in status):
+            self._value_field = "sessionChargingAmount"
+            value = _finite_energy(status["sessionChargingAmount"])
+            return value if value is not None and value >= 0 else None
+        raw = status[self._key] if self._key in status else super()._energy_value(data, status)
+        value = _finite_energy(raw)
+        return value if value is not None and value >= 0 else None
+
+    @property
+    def extra_state_attributes(self):
+        status = (self.coordinator.data or {}).get("wallbox_status") or {}
+        generation, _ = settings_object(self.coordinator)
+        explicit = (generation == "g2T"
+                    and (self.coordinator.data or {}).get("wallbox_status_source") == "real_status"
+                    and isinstance(status, dict) and "sessionChargingAmount" in status)
+        return {
+            "Quelle": "Portal real-status: " + ("sessionChargingAmount" if explicit else self._key),
+            "Hinweis": (
+                "Laufender API-Sitzungszähler; nach Stopp kann das Portal 0 liefern. "
+                "Ohne dieses Feld Rückfall auf lastChargingAmount (aktuelle/letzte Sitzung, verzögert). "
+                "Explizite ungültige Werte bleiben unbekannt. Keine berechnete Energie."
+            ),
+        }
+
+
 @dataclass
 class LastChargeCheckpoint(ExtraStoredData):
     last_kwh: float | None
     session_kwh: float | None
+    fast_session: bool = False
+    legacy_baseline: float | None = None
+    pending_kwh: float | None = None
 
     def as_dict(self) -> dict[str, Any]:
-        return {"last_kwh": self.last_kwh, "session_kwh": self.session_kwh}
+        return {"last_kwh": self.last_kwh, "session_kwh": self.session_kwh,
+                "fast_session": self.fast_session, "legacy_baseline": self.legacy_baseline,
+                "pending_kwh": self.pending_kwh}
 
 
 class AlphaESSWallboxLastChargeSensor(AlphaESSWallboxEnergySensor, RestoreEntity):
@@ -432,6 +475,10 @@ class AlphaESSWallboxLastChargeSensor(AlphaESSWallboxEnergySensor, RestoreEntity
         super().__init__(coordinator, entry, "Letzte Ladung", "lastChargingAmount", "last_completed_energy")
         self._last_kwh: float | None = None
         self._session_kwh: float | None = None
+        self._fast_session = False
+        self._legacy_baseline: float | None = None
+        self._pending_kwh: float | None = None
+        self._value_field = self._key
 
     async def async_added_to_hass(self) -> None:
         await super().async_added_to_hass()
@@ -441,10 +488,15 @@ class AlphaESSWallboxLastChargeSensor(AlphaESSWallboxEnergySensor, RestoreEntity
             session = _finite_energy(saved.get("session_kwh"))
             self._last_kwh = last if last and last > 0 else None
             self._session_kwh = session if session and session > 0 else None
+            self._fast_session = saved.get("fast_session") is True
+            self._legacy_baseline = _finite_energy(saved.get("legacy_baseline"))
+            pending = _finite_energy(saved.get("pending_kwh"))
+            self._pending_kwh = pending if pending and pending > 0 else None
 
     @property
     def extra_restore_state_data(self) -> ExtraStoredData:
-        return LastChargeCheckpoint(self._last_kwh, self._session_kwh)
+        return LastChargeCheckpoint(self._last_kwh, self._session_kwh, self._fast_session,
+                                    self._legacy_baseline, self._pending_kwh)
 
     @property
     def native_value(self) -> float | None:
@@ -459,6 +511,39 @@ class AlphaESSWallboxLastChargeSensor(AlphaESSWallboxEnergySensor, RestoreEntity
         value = _finite_energy(status.get(self._key))
         if value is not None and value <= 0:
             value = None
+        self._value_field = self._key
+        generation, _ = settings_object(self.coordinator)
+        fast = _finite_energy(status.get("sessionChargingAmount")) if generation == "g2T" else None
+        if status["status"] == "Charging" and fast is not None and fast >= 0:
+            if not self._fast_session:
+                self._legacy_baseline = self._last_kwh
+                self._pending_kwh = None
+            self._fast_session = True
+            if fast > 0:
+                self._session_kwh = fast
+            self._value_field = "sessionChargingAmount"
+            return self._last_kwh
+        if status["status"] == "Charging" and self._fast_session:
+            # A missing/invalid fast reading must not replace it with a lagging value.
+            self._value_field = "sessionChargingAmount"
+            return self._last_kwh
+        if self._fast_session:
+            self._pending_kwh = self._session_kwh
+            self._last_kwh = self._pending_kwh or self._last_kwh
+            self._session_kwh = None
+            self._fast_session = False
+        if status["status"] == "Charging":
+            # A new legacy-only charge ends the previous correction window.
+            self._pending_kwh = None
+        if self._pending_kwh is not None:
+            # Accept a delayed positive completion, never the pre-charge value or
+            # a lower intermediate reading. No session IDs are invented.
+            if value is not None and value != self._legacy_baseline and value >= self._pending_kwh:
+                self._last_kwh = value
+                self._pending_kwh = value
+            else:
+                self._value_field = "sessionChargingAmount"
+            return self._last_kwh
         if status["status"] == "Charging":
             # The first reply for a new charge can still contain the previous value.
             if value is not None and (self._session_kwh is not None or value != self._last_kwh):
@@ -472,7 +557,7 @@ class AlphaESSWallboxLastChargeSensor(AlphaESSWallboxEnergySensor, RestoreEntity
     @property
     def extra_state_attributes(self) -> dict[str, Any]:
         return {
-            "Quelle": "Portal real-status: lastChargingAmount, lokal gespeichert",
+            "Quelle": "Portal real-status: " + self._value_field + ", lokal gespeichert",
             "Aktuelle Ladung (kWh)": self._session_kwh,
         }
 

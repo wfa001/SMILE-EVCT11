@@ -16,10 +16,7 @@ class LiveEnergyCounterTests(unittest.TestCase):
     def test_unique_ids_and_sources_remain_stable(self):
         source = SOURCE.read_text(encoding="utf-8")
         self.assertIn('"Heute geladen", "chargingAmount", "today_energy"', source)
-        self.assertIn(
-            '"Aktuelle / letzte Ladesitzung", "lastChargingAmount", "last_energy"',
-            source,
-        )
+        self.assertIn('"Aktuelle Ladung", "lastChargingAmount", "last_energy"', source)
 
     def test_missing_values_without_a_valid_live_reply_stay_unknown(self):
         from test_wallbox_communication import NS, coordinator_with

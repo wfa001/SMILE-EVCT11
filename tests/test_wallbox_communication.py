@@ -47,6 +47,7 @@ def load_production():
     classes = {
         "AlphaESSWallboxStatusSensor", "AlphaESSWallboxPowerSensor",
         "AlphaESSWallboxEnergySensor", "AlphaESSWallboxDailyEnergySensor",
+        "AlphaESSWallboxSessionEnergySensor",
         "AlphaESSWallboxLastChargeSensor", "LastChargeCheckpoint",
         "DailyEnergyCheckpoint", "AlphaESSYesNoSensor",
     }
