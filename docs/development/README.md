@@ -1,11 +1,12 @@
-# Frühere Dashboard-Entwicklung und Testnotizen
+# Entwicklungs- und Testnotizen
 
 [Aktuelle Benutzeranleitung](../bedienung.md) · [Technischer Hintergrund](../technik.md) · [Dokumentationsübersicht](../README.md)
 
-Diese Dokumente bewahren die damaligen Entwürfe und Prüfungen. Begriffe wie „unveröffentlicht“, damalige Testanzahlen und noch offene Tests beziehen sich auf den jeweiligen Paketstand. Sie sind keine Aussage über den heutigen Veröffentlichungsstand. Aktuelle Anleitungen stehen unter den Links oben.
+Die Dashboard-Dokumente bewahren die damaligen Entwürfe und Prüfungen. Begriffe wie „unveröffentlicht“, damalige Testanzahlen und noch offene Tests beziehen sich auf den jeweiligen Paketstand. Sie sind keine Aussage über den heutigen Veröffentlichungsstand. Die App-Befunde nennen ihren eigenen Untersuchungsstand. Aktuelle Benutzeranleitungen stehen unter den Links oben.
 
 | Notiz | Thema |
 | --- | --- |
+| [App-Befunde und Diagnose](APP_API_FINDINGS.md) | Beleggrenzen für zusätzliche Einstellungen und Reset, Hintergrunddaten und nächste G1T-/G2T-Livetests (25.12.2026) |
 | [Dashboard-Entwurf](DASHBOARD.md) | Automatische Ansichten, Vorlagenexport, Registry und ursprüngliche Prüfplanung |
 | [Paket 1](DASHBOARD_HELP.md) | Kurze, aufklappbare Hilfen |
 | [Paket 2](DASHBOARD_CAPABILITIES.md) | Profilabhängige Bedienmöglichkeiten |

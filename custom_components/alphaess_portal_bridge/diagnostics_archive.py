@@ -72,6 +72,9 @@ class DiagnosticsArchiveView(HomeAssistantView):
             )
             summary["home_assistant_version"] = self.hass.config.as_dict().get("version")
             summary["time_zone"] = self.hass.config.time_zone
+            if observer := getattr(coordinator, "portal_observer", None):
+                # Export cached observations; no extra fault requests during ZIP creation.
+                summary["portal_observations"] = observer.snapshot()
             children = list(getattr(coordinator, 'account_coordinators', {}).values()) or [coordinator]
             snapshots = []
             for index, child in enumerate(children):

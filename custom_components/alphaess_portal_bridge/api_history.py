@@ -47,12 +47,18 @@ _REMOVED_FIELDS = re.compile(
     re.I,
 )
 _PRIVATE = re.compile(
-    r"^(id|sn|uuid|deviceid|userid|accountid|sessionid|macaddress|ip|lat|lng|lon)$"
+    r"^(id|sn|uuid|deviceid|userid|accountid|sessionid|macaddress|ip|lat|lng|lon"
+    r"|name|nickname|devicename|chargingpilename|chargingpileid|chargingpilekey)$"
     r"|sn$|serial|email|phone|mobile|address|username|latitude|longitude"
     r"|location|postalcode|zipcode|sitename|systemname|ownername|installername|realname",
     re.I,
 )
 _PSEUDONYM = re.compile(r"id-[0-9a-f]{16}")
+_PRIVATE_CONTEXT = re.compile(
+    r"^(?:name|nickname|devicename|chargingpilename|sitename|systemname|realname|fullname"
+    r"|ownername|installername|phone|mobile|(?:user|device|site)?(?:city|province|district|street|address.*)"
+    r"|detailAddress|sysSn|chargingpileSn|serialNumber)$", re.I)
+_PUBLIC_MODEL_NAME = re.compile(r"^SMILE-[A-Za-z0-9][A-Za-z0-9/_-]*$")
 _PRIVATE_TEXT = re.compile(
     r"(?i)\b(?:bearer|basic)\s+[\w.+/=\-]+|\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b"
     r"|\beyJ[\w-]+\.[\w-]+\.[\w-]+\b|\bsk-[A-Za-z0-9_-]+"
@@ -80,9 +86,9 @@ def diagnostic_build() -> dict:
                 content = path.read_bytes()
                 digest.update(path.name.encode() + b"\0" + len(content).to_bytes(8, "big") + content)
         return {"manifest_version": f"v{version}", "code_fingerprint": digest.hexdigest()[:16],
-                "diagnostics_revision": 4}
+                "diagnostics_revision": 5}
     except (OSError, ValueError, KeyError):
-        return {"diagnostics_revision": 4, "build_unavailable": True}
+        return {"diagnostics_revision": 5, "build_unavailable": True}
 
 
 class ApiHistory:
@@ -111,14 +117,39 @@ class ApiHistory:
             # An export can be iterating over the previous identifiers in the executor.
             self._identifiers = {**self._identifiers, value: self._alias(value)}
 
+    def _private_context(self, value: Any) -> dict[str, str]:
+        """Find known private strings before filtering neighbouring free text."""
+        found = {}
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if (_PRIVATE_CONTEXT.fullmatch(re.sub(r"[_-]", "", key))
+                        and isinstance(item, str) and item and not _PSEUDONYM.fullmatch(item)
+                        and not _PUBLIC_MODEL_NAME.fullmatch(item)):
+                    found[item] = self._alias(item)
+                found.update(self._private_context(item))
+        elif isinstance(value, list):
+            for item in value:
+                found.update(self._private_context(item))
+        return found
+
+    def add_private_context(self, value: Any) -> None:
+        """Carry names from the inventory into subsequent fault descriptions."""
+        self._identifiers = {**self._identifiers, **self._private_context(value)}
+
     def _clean(self, value: Any) -> Any:
+        # A local copy also protects executor exports from concurrent inventory updates.
+        identifiers = {**self._identifiers, **self._private_context(value)}
+        replacements = tuple(sorted(identifiers.items(), key=lambda row: -len(row[0])))
+        return self._clean_value(value, replacements)
+
+    def _clean_value(self, value: Any, identifiers: tuple[tuple[str, str], ...]) -> Any:
         if isinstance(value, dict):
             cleaned = {}
             for key, item in value.items():
                 # Preserve the operational schema while removing known private fields.
                 if _REMOVED_FIELDS.fullmatch(re.sub(r"[_-]", "", key)):
                     continue
-                safe_key = self._clean(key)
+                safe_key = self._clean_value(key, identifiers)
                 if _SECRET.search(key):
                     cleaned[safe_key] = item if item is None or item == "" else _REDACTED
                 elif _PRIVATE.search(key) and item is not None and item != "":
@@ -127,16 +158,19 @@ class ApiHistory:
                         else self._alias(item)
                     )
                 else:
-                    cleaned[safe_key] = self._clean(item)
+                    cleaned[safe_key] = self._clean_value(item, identifiers)
             return cleaned
         if isinstance(value, list):
-            return [self._clean(item) for item in value]
+            return [self._clean_value(item, identifiers) for item in value]
         if isinstance(value, str):
             if self._password and (value == self._password or len(self._password) >= 8):
                 value = value.replace(self._password, _REDACTED)
-            for identifier, alias in self._identifiers.items():
+            for identifier, alias in identifiers:
                 if value == identifier or len(identifier) >= 5:
                     value = value.replace(identifier, alias)
+                elif len(identifier) >= 2:
+                    value = re.sub(r"(?<!\w)" + re.escape(identifier) + r"(?!\w)",
+                                   lambda _match: alias, value)
             return _PRIVATE_TEXT.sub(_REDACTED, value)
         if isinstance(value, float) and (value != value or abs(value) == float("inf")):
             return str(value)
@@ -307,6 +341,10 @@ class ApiHistory:
                     "contains_raw_api_responses": False,
                     "may_include_charge_history_values": True,
                 }
+                if observations := summary.pop("portal_observations", None):
+                    archive.writestr("portal-beobachtungen.json", _json(observations))
+                    summary["portal_observations"] = {"file": "portal-beobachtungen.json",
+                                                       "revision": observations.get("revision")}
                 manifest = json.loads(Path(__file__).with_name("manifest.json").read_text(encoding="utf-8"))
                 summary["bridge_manifest_version"] = manifest["version"]
                 summary["recording_context"] = self.recording_context

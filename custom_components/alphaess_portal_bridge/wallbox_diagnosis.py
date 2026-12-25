@@ -125,5 +125,6 @@ def public_diagnosis(snapshot):
 def public_write_feedback(api):
     state = getattr(getattr(api, 'settings_feedback', None), 'state', None)
     allowed = {'Keine Übertragung erfasst', 'Wird gesendet', 'Bestätigung ausstehend',
-               'Nicht bestätigt', 'Im Portal bestätigt', 'Vom Portal abgelehnt', 'Übertragung unklar'}
+               'Nicht bestätigt', 'Im Portal bestätigt', 'Bereits im Portal gesetzt',
+               'Vom Portal abgelehnt', 'Übertragung unklar'}
     return state if isinstance(state, str) and state in allowed else 'Nicht verfügbar'

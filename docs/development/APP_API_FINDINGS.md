@@ -1,0 +1,135 @@
+# App-Befunde und nächste G1T-/G2T-Diagnose
+
+Untersuchungsstand: 25. Dezember 2026. Untersucht wurde die bereitgestellte
+AlphaESS-App 7.4.6 für ARM64. Die Aussagen unten stammen aus rekonstruierten
+Aufrufketten, nicht nur aus gefundenen Zeichenketten. Eine Funktion in der App
+beweist weder eine Berechtigung dieses Kontos noch ihre Wirkung an einer
+bestimmten Wallbox. Es wurden keine Neustart-, Entsperr- oder Löschbefehle an
+Hardware gesendet.
+
+Referenz der untersuchten XAPK: SHA-256
+`754a75cd3c943f3dd2cc20e6cdf91ed64795f46c060b61a72244070944cd5eb4`.
+Adressen beziehen sich auf die Dart-AOT-Funktionen in `libapp.so` dieser Version.
+Die folgenden Pfade sind Vorlagen ohne echte Gerätekennungen.
+
+## Zusätzliche Einstellungen und Befehle
+
+| Befund | Beleg / genaue Abgrenzung | Umsetzung in der Bridge |
+| --- | --- | --- |
+| Neustart im neuen Fehlerdialog | `RealTimeFailureBloc._onReconnectDevice` (`0x2409ee4`) ruft `SettingsApi.submitEvent` (`0x23ebc44`) auf: `POST /internal/v1/ess/{sysSn}/events`, `type: RESTART`. Das Ziel ist der ESS-Pfad. | Kein Wallbox-Reset-Button. Ein Neustart des Wechselrichters darf nicht als Wallbox-Reset angeboten werden. |
+| Älterer Neustart und Entsperrung | `FunctionApi.rebootSystem` (`0x225879c`) verwendet `/iterate/backflow/reboot` mit `sysSn`; `_restartOrUnlock` ruft alternativ `unlockSystem` auf. `clearSystemLockOld` (`0x2245d8c`) verwendet `/iterate/sysSet/clearSystemLock` mit `id`. | Nur dokumentiert. Gerätebereich, Berechtigung und tatsächliche Wirkung sind nicht für unsere Wallboxen belegt. |
+| Weitere Neustartziele | `CommandBloc._onSubmit` verwendet `RestartInverter`, `RestartEMS`, `RestartBattery`; `FunctionApi.sendCommandOld` (`0x21fbffc`) verwendet `/stable/remoteControl/addRemoteControl` mit `sysSn` und `remoteControlCode`. | Keine automatischen Wiederherstellungsversuche über diese Befehle. Es sind Anlagenbefehle. |
+| Wallbox aus der Zuordnung lösen | `EvChargerApi.unBindCharger` (`0x1fa2520`): `PUT /internal/v1/ev-charger/{Kennung}/un-bind`. | Nicht als Reset verwenden und nicht aufrufen. Entbinden ist keine nachgewiesene Reparatur oder Rücksetzung. |
+| WLAN-Passwort zurücksetzen | `WifiConnect.resetDefaultPassword` führt in die WLAN-/Bluetooth-Einrichtung. | Kein Beleg für einen Wallbox-Werksreset über die Portal-API. |
+| Gerätename im Portal ändern | `SiteApi.updateSiteDeviceBasicInfo` (`0x1fa0ce4`): `PUT /internal/v1/device/{Kennung}/basic-info`, JSON `nickName` und `platform`; Aufruf durch `DeviceManagerBloc._onRenameDevice` (`0x1f9f93c`). | Geräteinventar und Namensfelder werden bereinigt in der Diagnose erfasst. Noch keine neue Schreibfunktion: Die Kennung und Rückmeldung müssen für G1T/G2T praktisch bestätigt werden. Bestehende HA-Namen und Entity-IDs werden nicht geändert. |
+| Lastverteilung / versteckte Bearbeitungsrechte | In einem vorliegenden G2T-Mitschnitt stehen `powerShare.availability: HIDDEN_NOT_SUPPORTED`, `canEditEnabled: false`, `canEditTotalPowerLimited: true`, `adaptedPileCount: 1`; `g2T.powerShareRole: STANDALONE`. | Alle erhaltenen Felder bleiben in den bereinigten Antworten. Eine einzelne positive Teilberechtigung aktiviert keine Lastverteilungssteuerung. |
+| Ältere Fähigkeitsflags | `EnhancedChargingPileSettingModel.fromJson` (`0x21efb40`, siehe Hinweise unten) verarbeitet u. a. `enableCurrentSet`, `enableObcSet`, `chargingpileControlOpen`, `threeUnbalanceEn`, `enableParallelVersion`, `evcpLimit`, `evcpParallelEn`, `evcpParallelSn`. Nachgewiesen ist das Einlesen dieser Schlüssel; eine bedienbare, versteckte Funktion folgt daraus nicht. | Neue oder geänderte Felder und empfangene Fähigkeitswerte werden protokolliert. Keine Zuordnung unbestätigter Felder auf Schreibbefehle. Insbesondere keine Software-Phasenumschaltung bei G1T. |
+| Unterschiedliche Vorgaben für Manuell / Einstecken | `NewPileData.fromJson` liest `chargingmodeManual`, `chargingmodePlug`, `maxCurrentManual`, `maxCurrentPlug`; `OldPileData` liest `chargingmode`, `maxCurrent` und zwei Zeitfenster. | Als Schemaunterschied dokumentiert. Keine Gleichsetzung mit den Feldern der aktuellen REST-Konfiguration ohne korrespondierende Antworten. |
+
+Für die älteren Modellfelder sind die einzelnen Schlüssel-Lesezugriffe der
+belastbare Beleg, beispielsweise `enableCurrentSet` bei `0x21efce8`,
+`enableObcSet` bei `0x21efd8c`, `threeUnbalanceEn` bei `0x21f0050` und
+`evcpLimit` bei `0x21f0194`. Modellfelder allein beweisen keine wirksame Steuerung.
+
+**Ergebnis zur Reset-Frage:** In den untersuchten Aufrufketten ist kein eindeutig
+zu G1T/G2T gehörender Wallbox-Werksreset oder sicherer Wallbox-Neustart über die
+von der Bridge verwendete Portal-API belegt. Die Suchtreffer betreffen überwiegend
+das ESS, Kontopasswörter, WLAN-Einrichtung oder das Entfernen der Gerätezuordnung.
+
+## G1T-Sitzungsenergie: interessante Spur, noch kein neuer Sensor
+
+`ChargingPileRunStatusModel.curChargeEnergy` (`0x1da9ca0`) liest einen dynamisch
+gebildeten Schlüssel mit dem Suffix `_chgenergy_real`. Der Präfix stammt aus dem
+ausgewählten Ladestationsmodell, nicht aus einer fest eingetragenen Seriennummer.
+Die Oberfläche beschriftet den Wert als „Charged this session“ / „Aktuelle Ladung“
+und zeigt ihn in kWh. Der Getter liefert bei fehlendem Feld selbst Null zurück.
+Dieser App-Ersatzwert beweist deshalb keine echte gemessene Null.
+
+Die älteren Quellen sind `FunctionApi.fetchEnhancedChargingPileBySN`
+(`0x21efa3c`, `/iterate/newEv/getNewEvBySn`) und
+`fetchChargPileStatusByPileSn` (`0x21f2ee8`, `/iterate/ev/getEvPowerDataBySn`).
+Eine weitere Variante ist `fetchChargPileStatusByChargingPileId`
+(`0x21f6ea8`, `/iterate/ev/v2/getChargPileStatusByPileSn`).
+Die Kompatibilität ihrer Sitzung mit dem regionalen Portal-Token der Bridge ist
+nicht bestätigt. Die Bridge überträgt daher keine Tokens an einen anderen
+App-Host und probiert diese alten Pfade nicht auf Verdacht aus.
+
+Die neue Beobachtung markiert passende Feldnamen, falls sie in den vorhandenen
+System- oder Live-Antworten auftauchen. Die vollständigen bereinigten Antworten
+bleiben die maßgebliche Datenbasis. Fehlend, `null` und echte Null werden nicht
+gleichgesetzt. G1T bekommt dadurch vorerst keinen Sitzungsenergiesensor zurück.
+Für die alten Endpunkte wäre bei Bedarf weiterhin ein lesbarer App-Mitschnitt
+mit Antwortinhalt notwendig; eine reine Verbindungs-CSV enthält diese Werte nicht.
+
+## Neue Hintergrunddiagnose
+
+`PortalObservations` läuft getrennt von den Ladestatus- und Einstellungsabfragen:
+
+- Ein erster optionaler Lauf nach ungefähr 15 Sekunden, anschließend alle fünf
+  Minuten; nur bei eingeschalteter API-Verlaufsaufzeichnung.
+- Ausschließlich GETs über die vorhandene regionale Portal-Sitzung, keine
+  zusätzliche Anmeldung und keine neuen Steuerbefehle. Eine bereits abgelehnte
+  Anmeldung wird durch den Diagnosetimer nicht neu gestartet.
+- Maximal 20 Sekunden pro Lauf, höchstens vier Anlagen im vollständigen Inventar
+  und insgesamt drei Fehlerdetail-Abfragen. Bei größerem oder unvollständigem
+  Inventar wird die Untersuchung ausdrücklich als unvollständig markiert.
+- `GET /internal/v1/sites`, anschließend `GET .../{siteId}/devices`.
+  Fehlerquellen werden nur bei einer eindeutigen verschachtelten Zuordnung von
+  Wallbox und Wechselrichter verwendet. Es wird keine erste Anlage geraten.
+- `FaultApi.getFaultList` (`0x2409e10`) belegt `GET .../{siteId}/faults`;
+  `getFaultDetail` (`0x23ebeec`) belegt `GET .../{siteId}/fault` mit `sysSn` und
+  `errorCode`. Details werden nur für die zugeordnete Wallbox und ihre
+  Wechselrichter abgefragt. Die Liste selbst bleibt als Anlagenkontext erhalten.
+- Fehlertexte, unbekannte Codes, Schweregrade und zusätzliche technische Felder
+  werden bereinigt aufgezeichnet. Sie ändern weder den Wallboxstatus noch lösen
+  sie eigenständig einen Ladestopp aus. Ob ein Fehler die Ladung verursacht hat,
+  muss anschließend anhand des zeitlichen Zusammenhangs beurteilt werden.
+- Fehlgeschlagene oder strukturell unbekannte Fehlerantworten löschen die letzte
+  gültige Beobachtung nicht. Ihr ursprünglicher Empfangszeitpunkt bleibt erhalten.
+  Fehler und veraltete Daten werden nicht als Entwarnung interpretiert.
+- HTTP 403/404 der optionalen Fehlerliste führt zu einer Pause von einer Stunde;
+  HTTP 429 beendet den optionalen Lauf und verlängert die Pause auf 15 Minuten.
+  Diese Zusatzfehler pausieren die Kontoanmeldung nicht.
+- Feldschema, Typänderungen, empfangene Fähigkeitsflags und mögliche
+  Sitzungsfelder werden bei Änderungen auch im normalen Abfragetakt festgehalten.
+
+Die erweiterte ZIP enthält zusätzlich `portal-beobachtungen.json`. Darin stehen
+der letzte Versuch, ursprüngliche Empfangszeiten, Geräteinventar, Fehlerkontext
+und Feldbeobachtungen. Die zusätzlichen HTTP-Antworten stehen mit eigenem
+Abfragetyp im normalen API-Verlauf. Die ZIP-Erstellung fragt Fehler nicht erneut
+ab; sie exportiert den Hintergrundstand. Normale HA-Diagnose bleibt davon getrennt.
+
+Namen (`nickName`, `chargingpilename`, Gerätenamen), Seriennummern und IDs werden
+pseudonymisiert. Bekannte Namen und Adressen werden zusätzlich aus benachbarten
+Fehlertexten entfernt bzw. ersetzt. Standort-/Installateurangaben und Zugangsdaten
+werden weiterhin gefiltert, auch beim erneuten Export alter Daten. Herstellertexte
+und unbekannte technische Werte bleiben grundsätzlich sichtbar. Beliebige bisher
+unbekannte Freitextfelder können nicht pauschal als anonym zugesichert werden.
+
+## Konkrekte Rückmeldungsverbesserung
+
+Wenn ein frischer Konfigurationsabruf bereits den gewünschten Wert liefert,
+meldet die Bridge jetzt **Bereits im Portal gesetzt**. Dafür wird kein PATCH
+gesendet; eine alte Ablehnung bleibt nicht fälschlich als Ergebnis dieses neuen
+Auftrags stehen. Das gilt auch für Zeitfenster. Bei tatsächlichen Schreibaufrufen
+werden zusätzlich Bestätigungsdauer und eine Bestätigung nach Ablauf der
+120-Sekunden-Wartefrist erfasst. Die Bestätigung bezieht sich auf den im Portal
+gelesenen Wert, nicht auf den physisch gemessenen Strom oder die Phasen.
+
+## Nächste Live-Mitschnitte
+
+G1T und G2T bitte getrennt aufzeichnen. Ein kurzer Aktionszettel mit lokaler
+Uhrzeit genügt; keine Passwort- oder Seriennummernliste mitschicken.
+
+| Test | Ablauf / Auswertungsziel |
+| --- | --- |
+| L1 – Einstecken | Auto im manuellen Modus anstecken, noch nicht starten; mindestens eine Minute warten. Reale Statusfolge und Feldanwesenheit vergleichen. |
+| L2 – Start / laufende Ladung | Starten, mindestens zehn Minuten laden. Energiezähler, Status, Leistungswerte und Anlagenfehler vergleichen. |
+| L3 – Einstellung bestätigen | Einen unterstützten Strom- oder Moduswert ändern; danach denselben Wert erneut setzen. Portal-Rücklesung, „Bereits gesetzt“ und tatsächliche Leistung auseinanderhalten. |
+| L4 – Stopp / Neustart | Laden regulär stoppen, fünf Minuten angeschlossen lassen, anschließend erneut starten. Beobachten, ob Sitzungsfelder stehen bleiben, verschwinden oder auf Null gehen. |
+| L5 – Ende / Abstecken | Nach regulärem Ladeende fünf Minuten warten und vor dem Abstecken notieren, welche Werte App und Bridge zeigen. Nach dem Abstecken erneut prüfen. |
+| L6 – Später Bericht | Wenn möglich eine weitere ZIP erstellen, nachdem der Hersteller-Ladebericht tatsächlich erschienen ist. Verzögerte Berichte nicht als unmittelbare Ladebestätigung behandeln. |
+
+Ein Export nach dem Versuch muss noch innerhalb der 24-Stunden-Aufbewahrung
+liegen. G1T benötigt für diese Untersuchung keinen Phasenwechsel. Neustart,
+Werksreset und Entbinden sind ausdrücklich kein Teil dieser Tests.

@@ -740,6 +740,8 @@ class AlphaESSPortalApi:
         # Avoid an unnecessary remote write if the requested configuration
         # already matches the freshly fetched portal document.
         if payload == configuration:
+            if feedback := getattr(self, "settings_feedback", None):
+                feedback.unchanged(settings_targets(self._settings_request_context, wallbox))
             return
         await self._async_authenticated_patch(
             f"/internal/v1/ess/{self._system_serial}", payload, step="wallbox settings"
@@ -814,6 +816,8 @@ class AlphaESSPortalApi:
             period["chargeCurrent"] = charge_current
 
         if payload == configuration:
+            if feedback := getattr(self, "settings_feedback", None):
+                feedback.unchanged(settings_targets(self._settings_request_context, wallbox))
             return
         await self._async_authenticated_patch(
             f"/internal/v1/ess/{self._system_serial}", payload, step="time period settings"
@@ -1114,12 +1118,20 @@ class AlphaESSPortalApi:
         command_feedback = self.command_feedback
         command_revision = command_feedback.revision
         event = {"method": "GET", "step": step, "request": params}
-        capture_response = not supplemental or step in {"site daily energy", "site energy seven days"}
+        diagnostic_paths = {
+            "diagnostic site list": "/internal/v1/sites",
+            "diagnostic site devices": "/internal/v1/sites/[site]/devices",
+            "diagnostic site faults": "/internal/v1/sites/[site]/faults",
+            "diagnostic fault detail": "/internal/v1/sites/[site]/fault",
+        }
+        capture_response = not supplemental or step in {
+            "site daily energy", "site energy seven days", *diagnostic_paths,
+        }
         if not supplemental:
             event["endpoint"] = path
         elif capture_response:
             # Keep the operational payload; never expose the private site URL.
-            event["endpoint"] = "/internal/v1/sites/[site]/energy"
+            event["endpoint"] = diagnostic_paths.get(step, "/internal/v1/sites/[site]/energy")
         try:
             await self._async_token()
         except (AuthenticationError, PortalConnectionError) as err:
@@ -1151,6 +1163,11 @@ class AlphaESSPortalApi:
                         raise PortalConnectionError(response.status, step) from err
                     raise
                 if history:
+                    # Remember known private names/addresses before later fault
+                    # descriptions refer to them in otherwise technical text.
+                    if supplemental and capture_response:
+                        if remember := getattr(history, "add_private_context", None):
+                            remember(payload)
                     history.record("api", **event, http_status=response.status,
                                    duration_ms=round((time.monotonic() - started) * 1000),
                                    **({"response": payload} if capture_response else {}))

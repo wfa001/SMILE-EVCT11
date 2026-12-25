@@ -74,6 +74,9 @@ class SettingsWriteFeedback:
         self.sent_at = None
         self.confirmed_at = None
         self.started_at = None
+        self._accepted_clock = None
+        self.confirmation_ms = None
+        self.confirmed_late = False
 
     def set_listener(self, listener):
         self._listener = listener
@@ -100,6 +103,8 @@ class SettingsWriteFeedback:
         self._state = 'Wird gesendet'
         self.started_at = datetime.now(timezone.utc).isoformat()
         self.sent_at = self.confirmed_at = self._deadline = None
+        self._accepted_clock = self.confirmation_ms = None
+        self.confirmed_late = False
         self._notify()
         return self.revision
 
@@ -110,6 +115,19 @@ class SettingsWriteFeedback:
         self._state = 'Bestätigung ausstehend'
         self.sent_at = datetime.now(timezone.utc).isoformat()
         self._deadline = self._clock() + 120
+        self._accepted_clock = self._clock()
+        self._notify()
+
+    def unchanged(self, targets):
+        """A fresh preflight GET already contains the requested values."""
+        if not targets:
+            return
+        self.revision += 1
+        self._targets = dict(targets)
+        self._state = 'Bereits im Portal gesetzt'
+        self.started_at = self.confirmed_at = datetime.now(timezone.utc).isoformat()
+        self.sent_at = self._deadline = self._accepted_clock = self.confirmation_ms = None
+        self.confirmed_late = False
         self._notify()
 
     def failed(self, ticket, *, rejected=False):
@@ -134,6 +152,9 @@ class SettingsWriteFeedback:
                 return
         self._state = 'Im Portal bestätigt'
         self.confirmed_at = datetime.now(timezone.utc).isoformat()
+        self.confirmed_late = self._deadline is not None and self._clock() >= self._deadline
+        if self._accepted_clock is not None:
+            self.confirmation_ms = max(0, round((self._clock() - self._accepted_clock) * 1000))
         # The coordinator publishes the result after completing its update.
 
     def attributes(self):
@@ -143,4 +164,6 @@ class SettingsWriteFeedback:
             'Übertragung begonnen am': self.started_at,
             'Übertragung angenommen am': self.sent_at,
             'Im Portal bestätigt am': self.confirmed_at,
+            'Bestätigungsdauer ms': self.confirmation_ms,
+            'Bestätigung nach Wartefrist': self.confirmed_late,
         }

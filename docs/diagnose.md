@@ -74,12 +74,31 @@ Der Link gilt etwa **fünf Minuten**. Er ist selbst eine temporäre Freigabe: ni
 | `api-antworten.jsonl` | Bereinigte Portalantworten; identische Antworten werden nur einmal gespeichert |
 | `bridge-verlauf.jsonl` | Verarbeitung, ausgewählte Datenquellen und Bridge-Ereignisse |
 | `steuerung.jsonl` | Steuerungsaufrufe und Rückmeldungen |
+| `portal-beobachtungen.json` | Zusätzliche Hintergrundbeobachtungen: empfangene Fähigkeitsfelder, Schemaänderungen sowie Fehlerkontext der zugeordneten Anlage mit Empfangszeitpunkten |
 
 Ab 0.6.1.3 enthält der Export die Wallboxen des jeweiligen Konto-Eintrags. Gerätekennungen werden pseudonymisiert, damit Antworten trotzdem dem gleichen Gerät zugeordnet werden können. [Technische Details](technik.md#diagnosedaten).
+
+Die zusätzliche Portalbeobachtung startet bei eingeschalteter Verlaufsaufzeichnung
+nach ungefähr 15 Sekunden und läuft anschließend alle fünf Minuten. Sie liest
+Geräteinventar und – bei eindeutig passender Anlage – Fehlerlisten sowie begrenzte
+Fehlerdetails für Wallbox und Wechselrichter. Die Abfragen verwenden dieselbe
+Portal-Sitzung und sind vom Ladestatusabruf getrennt. Bei nicht unterstützten
+Zusatzquellen wird das Ergebnis in der Diagnose vermerkt; eine fehlgeschlagene
+Fehlerabfrage bedeutet keine Entwarnung. Der ZIP-Download exportiert diese
+Beobachtungen aus dem Hintergrund, ohne Fehlerquellen erneut abzufragen.
+
+Für neue G1T-/G2T-Vergleiche möglichst mindestens zehn Minuten einer laufenden
+Ladung sowie Einstecken, Start und Stopp aufzeichnen. Unbekannte API-Felder bleiben
+in den bereinigten Antworten erhalten. Ein empfangenes Fähigkeitsflag allein
+schaltet keine neue Bedienfunktion frei. [Befunde und konkrete Tests](development/APP_API_FINDINGS.md).
 
 ## Datenschutz und Weitergabe
 
 Die Diagnose wird **bereinigt und anonymisiert bzw. pseudonymisiert**: Bekannte Zugangsdaten und Tokens werden maskiert; bekannte persönliche Standort-, Installateur-, Netzwerk- und Installationsangaben entfernt oder entsprechend gefiltert. Das gilt beim Export auch für ältere gespeicherte Aufzeichnungen.
+
+Frei vergebene Anlagen- und Gerätenamen werden ebenfalls pseudonymisiert. Bekannte
+Namen und Adressen werden zusätzlich in Fehlertexten bereinigt, wenn diese sich
+auf Angaben aus den empfangenen Geräte- oder Fehlerdaten beziehen.
 
 Betriebsdaten wie Zeitpunkte, Lademodi, Leistung und Energiemengen bleiben erhalten. Neue oder unbekannte technische API-Felder sollen für die Fehlersuche sichtbar bleiben. Die ZIP ist deshalb eine technische Supportdatei und keine Zusicherung vollständiger Anonymität beliebiger künftiger API-Inhalte. Vor einer öffentlichen Veröffentlichung prüfen; für die Auswertung bevorzugt privat übermitteln. Passwörter und Freigabelinks nicht in ein öffentliches Issue kopieren.
 
