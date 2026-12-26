@@ -1,0 +1,81 @@
+{
+  "observed_date": "2026-12-25",
+  "analysis_updated": "2026-12-26",
+  "source_kind": "public_dynamically_loaded_app_assets",
+  "entry_url": "https://h5-app.alphaess.com/ev-charger-settings",
+  "hardware_requests_executed": false,
+  "assets": [
+    {
+      "file": "index-DyT3x4Zh.js",
+      "url": "https://h5-app.alphaess.com/assets/index-DyT3x4Zh.js",
+      "bytes": 173405,
+      "sha256": "1575662ac77b241748f15ead6451891d6ebe4dec89ad7c81af3d7d061b9c3cd0"
+    },
+    {
+      "file": "ev-charger-DZYoJ3oP.js",
+      "url": "https://h5-app.alphaess.com/assets/ev-charger-DZYoJ3oP.js",
+      "bytes": 1545,
+      "sha256": "389a9e416aa9df7c0c231f3a9a74b0d5f22d966b8a134b249ea56d14aaba6d98"
+    },
+    {
+      "file": "ev-charger-settings-CkACLnsr.js",
+      "url": "https://h5-app.alphaess.com/assets/ev-charger-settings-CkACLnsr.js",
+      "bytes": 5639,
+      "sha256": "81b05d357e6a0a53655cb9b5531cb84ed5b49ebf1c7aded370681efc2c84de1a"
+    },
+    {
+      "file": "advanced-settings-Bm-SUM8K.js",
+      "url": "https://h5-app.alphaess.com/assets/advanced-settings-Bm-SUM8K.js",
+      "bytes": 10227,
+      "sha256": "cfdb448924220c1dce0e7127d722d853f6c2c20bccae9c634571d5fc96fb6cba"
+    },
+    {
+      "file": "device-info-BX4cd1_n.js",
+      "url": "https://h5-app.alphaess.com/assets/device-info-BX4cd1_n.js",
+      "bytes": 3449,
+      "sha256": "c79f5649131537c78f6ac81de21d82becdf1ac3add7442b4fc078c835e87382f"
+    },
+    {
+      "file": "settings-BuQ5eTPZ.js",
+      "url": "https://h5-app.alphaess.com/assets/settings-BuQ5eTPZ.js",
+      "bytes": 18451,
+      "sha256": "ca51f84e4ddb136f9a205e0e63815018395e2a3acc4740938040ccb871e56711"
+    },
+    {
+      "file": "power-sharing-C19-6iun.js",
+      "url": "https://h5-app.alphaess.com/assets/power-sharing-C19-6iun.js",
+      "bytes": 1144,
+      "sha256": "52efe8b11a639d8102e7dfdaa9d1cbab524d526371263f41ac932d669bb3f29d"
+    },
+    {
+      "file": "electricity-consumption-B4we2-UO.js",
+      "url": "https://h5-app.alphaess.com/assets/electricity-consumption-B4we2-UO.js",
+      "bytes": 16151,
+      "sha256": "fbfffa318e53960a1ebccf05d226636150a60e377324d909dea21c7d79059164"
+    },
+    {
+      "file": "helpers-DBaj9F4v.js",
+      "url": "https://h5-app.alphaess.com/assets/helpers-DBaj9F4v.js",
+      "bytes": 2628,
+      "sha256": "a645b5365e443d74a57caefa14d40639e65ed1d55d830520c63db734e4879847"
+    },
+    {
+      "file": "upgrade-management-DvpLc5oD.js",
+      "url": "https://h5-app.alphaess.com/assets/upgrade-management-DvpLc5oD.js",
+      "bytes": 8749,
+      "sha256": "2495627b85fb625623b0f3b02e288b8b726fbf8d5ba57789c830a6f0cfcf36fb"
+    },
+    {
+      "file": "locale-de-DE-BTZeKwAI.js",
+      "url": "https://h5-app.alphaess.com/assets/locale-de-DE-BTZeKwAI.js",
+      "bytes": 284278,
+      "sha256": "384a2e5542055ff7220039af8f56e60e0bd35d53a6d0f7596e1a4d572e20daba"
+    },
+    {
+      "file": "locale-en-US-HtGKvDN2.js",
+      "url": "https://h5-app.alphaess.com/assets/locale-en-US-HtGKvDN2.js",
+      "bytes": 258264,
+      "sha256": "113d9e139589a99d768befc6b18b3f84da83f63e659e2b1bada5cb6797b36296"
+    }
+  ]
+}

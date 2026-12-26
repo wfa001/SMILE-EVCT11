@@ -7,6 +7,7 @@ Die Dashboard-Dokumente bewahren die damaligen Entwürfe und Prüfungen. Begriff
 | Notiz | Thema |
 | --- | --- |
 | [App-Befunde und Diagnose](APP_API_FINDINGS.md) | Beleggrenzen für zusätzliche Einstellungen und Reset, Hintergrunddaten und nächste G1T-/G2T-Livetests (25.12.2026) |
+| [Nachgeladene Wallbox-Seiten](H5_WALLBOX_FINDINGS.md) | Firmware-Dienst, G1T-ESS-Freigabe/Modbus-Hinweis, direkte Wallbox-API und weitere Funktionen (25.–26.12.2026) |
 | [Dashboard-Entwurf](DASHBOARD.md) | Automatische Ansichten, Vorlagenexport, Registry und ursprüngliche Prüfplanung |
 | [Paket 1](DASHBOARD_HELP.md) | Kurze, aufklappbare Hilfen |
 | [Paket 2](DASHBOARD_CAPABILITIES.md) | Profilabhängige Bedienmöglichkeiten |

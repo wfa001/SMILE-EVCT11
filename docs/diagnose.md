@@ -87,6 +87,11 @@ Zusatzquellen wird das Ergebnis in der Diagnose vermerkt; eine fehlgeschlagene
 Fehlerabfrage bedeutet keine Entwarnung. Der ZIP-Download exportiert diese
 Beobachtungen aus dem Hintergrund, ohne Fehlerquellen erneut abzufragen.
 
+Zusätzlich werden direkte Gerätedetails, Ladeeinstellungen, erweiterte
+Einstellungen und sieben Kalendertage Energie je bekannter Wallbox untersucht.
+Das ergänzt den möglichen Anlagen-Gesamtwert, ohne Energiesensoren auf eine noch
+unbestätigte Quelle umzustellen. Ein Firmware-Scan oder Update wird nicht ausgelöst.
+
 Für neue G1T-/G2T-Vergleiche möglichst mindestens zehn Minuten einer laufenden
 Ladung sowie Einstecken, Start und Stopp aufzeichnen. Unbekannte API-Felder bleiben
 in den bereinigten Antworten erhalten. Ein empfangenes Fähigkeitsflag allein

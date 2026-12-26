@@ -12,6 +12,11 @@ Referenz der untersuchten XAPK: SHA-256
 Adressen beziehen sich auf die Dart-AOT-Funktionen in `libapp.so` dieser Version.
 Die folgenden Pfade sind Vorlagen ohne echte Gerätekennungen.
 
+**Ergänzung:** Die nachgeladenen Weboberflächen liefern weitere belegte
+Wallbox-Ressourcen, den G1T-Hinweis zur ESS-Steuerungsfreigabe und einen allgemeinen
+Firmware-Dienst. Sie sind separat in [H5_WALLBOX_FINDINGS.md](H5_WALLBOX_FINDINGS.md)
+dokumentiert. Dort ist auch die Kennung der Wallbox-Umbenennen-Aufrufkette geklärt.
+
 ## Zusätzliche Einstellungen und Befehle
 
 | Befund | Beleg / genaue Abgrenzung | Umsetzung in der Bridge |
@@ -21,7 +26,7 @@ Die folgenden Pfade sind Vorlagen ohne echte Gerätekennungen.
 | Weitere Neustartziele | `CommandBloc._onSubmit` verwendet `RestartInverter`, `RestartEMS`, `RestartBattery`; `FunctionApi.sendCommandOld` (`0x21fbffc`) verwendet `/stable/remoteControl/addRemoteControl` mit `sysSn` und `remoteControlCode`. | Keine automatischen Wiederherstellungsversuche über diese Befehle. Es sind Anlagenbefehle. |
 | Wallbox aus der Zuordnung lösen | `EvChargerApi.unBindCharger` (`0x1fa2520`): `PUT /internal/v1/ev-charger/{Kennung}/un-bind`. | Nicht als Reset verwenden und nicht aufrufen. Entbinden ist keine nachgewiesene Reparatur oder Rücksetzung. |
 | WLAN-Passwort zurücksetzen | `WifiConnect.resetDefaultPassword` führt in die WLAN-/Bluetooth-Einrichtung. | Kein Beleg für einen Wallbox-Werksreset über die Portal-API. |
-| Gerätename im Portal ändern | `SiteApi.updateSiteDeviceBasicInfo` (`0x1fa0ce4`): `PUT /internal/v1/device/{Kennung}/basic-info`, JSON `nickName` und `platform`; Aufruf durch `DeviceManagerBloc._onRenameDevice` (`0x1f9f93c`). | Geräteinventar und Namensfelder werden bereinigt in der Diagnose erfasst. Noch keine neue Schreibfunktion: Die Kennung und Rückmeldung müssen für G1T/G2T praktisch bestätigt werden. Bestehende HA-Namen und Entity-IDs werden nicht geändert. |
+| Gerätename im Portal ändern | `SiteApi.updateSiteDeviceBasicInfo` (`0x1fa0ce4`): `PUT /internal/v1/device/{Kennung}/basic-info`, JSON `nickName` und `platform`; Aufruf durch `DeviceManagerBloc._onRenameDevice` (`0x1f9f93c`). Die nachgeladene Wallbox-Seite belegt ergänzend die Wallbox-SN als Kennung. | Geräteinventar und Namensfelder werden bereinigt in der Diagnose erfasst. Noch keine neue Schreibfunktion: Der reale Schreib-/Rücklesetest für G1T/G2T steht aus. Bestehende HA-Namen und Entity-IDs werden nicht geändert. |
 | Lastverteilung / versteckte Bearbeitungsrechte | In einem vorliegenden G2T-Mitschnitt stehen `powerShare.availability: HIDDEN_NOT_SUPPORTED`, `canEditEnabled: false`, `canEditTotalPowerLimited: true`, `adaptedPileCount: 1`; `g2T.powerShareRole: STANDALONE`. | Alle erhaltenen Felder bleiben in den bereinigten Antworten. Eine einzelne positive Teilberechtigung aktiviert keine Lastverteilungssteuerung. |
 | Ältere Fähigkeitsflags | `EnhancedChargingPileSettingModel.fromJson` (`0x21efb40`, siehe Hinweise unten) verarbeitet u. a. `enableCurrentSet`, `enableObcSet`, `chargingpileControlOpen`, `threeUnbalanceEn`, `enableParallelVersion`, `evcpLimit`, `evcpParallelEn`, `evcpParallelSn`. Nachgewiesen ist das Einlesen dieser Schlüssel; eine bedienbare, versteckte Funktion folgt daraus nicht. | Neue oder geänderte Felder und empfangene Fähigkeitswerte werden protokolliert. Keine Zuordnung unbestätigter Felder auf Schreibbefehle. Insbesondere keine Software-Phasenumschaltung bei G1T. |
 | Unterschiedliche Vorgaben für Manuell / Einstecken | `NewPileData.fromJson` liest `chargingmodeManual`, `chargingmodePlug`, `maxCurrentManual`, `maxCurrentPlug`; `OldPileData` liest `chargingmode`, `maxCurrent` und zwei Zeitfenster. | Als Schemaunterschied dokumentiert. Keine Gleichsetzung mit den Feldern der aktuellen REST-Konfiguration ohne korrespondierende Antworten. |
@@ -70,8 +75,8 @@ mit Antwortinhalt notwendig; eine reine Verbindungs-CSV enthält diese Werte nic
 - Ausschließlich GETs über die vorhandene regionale Portal-Sitzung, keine
   zusätzliche Anmeldung und keine neuen Steuerbefehle. Eine bereits abgelehnte
   Anmeldung wird durch den Diagnosetimer nicht neu gestartet.
-- Maximal 20 Sekunden pro Lauf, höchstens vier Anlagen im vollständigen Inventar
-  und insgesamt drei Fehlerdetail-Abfragen. Bei größerem oder unvollständigem
+- Maximal 20 Sekunden pro Lauf, höchstens vier Anlagen im vollständigen Inventar,
+  vier zusätzlich untersuchte Wallboxen und insgesamt drei Fehlerdetail-Abfragen. Bei größerem oder unvollständigem
   Inventar wird die Untersuchung ausdrücklich als unvollständig markiert.
 - `GET /internal/v1/sites`, anschließend `GET .../{siteId}/devices`.
   Fehlerquellen werden nur bei einer eindeutigen verschachtelten Zuordnung von
@@ -95,7 +100,8 @@ mit Antwortinhalt notwendig; eine reine Verbindungs-CSV enthält diese Werte nic
 
 Die erweiterte ZIP enthält zusätzlich `portal-beobachtungen.json`. Darin stehen
 der letzte Versuch, ursprüngliche Empfangszeiten, Geräteinventar, Fehlerkontext
-und Feldbeobachtungen. Die zusätzlichen HTTP-Antworten stehen mit eigenem
+und Feldbeobachtungen sowie direkte Wallbox-Einstellungs- und Energieressourcen.
+Die zusätzlichen HTTP-Antworten stehen mit eigenem
 Abfragetyp im normalen API-Verlauf. Die ZIP-Erstellung fragt Fehler nicht erneut
 ab; sie exportiert den Hintergrundstand. Normale HA-Diagnose bleibt davon getrennt.
 

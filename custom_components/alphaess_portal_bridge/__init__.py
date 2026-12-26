@@ -22,6 +22,7 @@ from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.util import dt as dt_util
 
 from .api import AlphaESSPortalApi, AuthenticationError, PortalConnectionError
 from .account import BoundPortalApi
@@ -220,7 +221,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         except Exception:
             _LOGGER.exception("Managed dashboard unavailable; wallbox integration remains active")
         observer = PortalObservations(parent, lambda: {
-            sn: co.api._system_serial for sn, co in boxes.items() if not co.api._binding_missing})
+            sn: co.api._system_serial for sn, co in boxes.items() if not co.api._binding_missing},
+            today=lambda: dt_util.now().date())
         for co in boxes.values():
             co.portal_observer = observer
             if co.last_update_success:

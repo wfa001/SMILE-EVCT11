@@ -1,6 +1,7 @@
 """Exercise optional diagnostic reads without account access or hardware writes."""
 import asyncio
 import copy
+from datetime import date
 import json
 from pathlib import Path
 import runpy
@@ -74,7 +75,8 @@ class SamplingTests(unittest.IsolatedAsyncioTestCase):
                        {'sysSn': 'BOX-A', 'errorCode': 39}, {'sysSn': 'UNRELATED', 'errorCode': 99}]
         self.api = SimpleNamespace(history=SimpleNamespace(enabled=True, record=Mock()),
                                    _authentication_error=None, _async_get=AsyncMock(side_effect=self.reply))
-        self.observer = Observer(self.api, lambda: {'BOX-A': 'INV-A'}, clock=lambda: self.now)
+        self.observer = Observer(self.api, lambda: {'BOX-A': 'INV-A'}, clock=lambda: self.now,
+                                 today=lambda: date(2026, 12, 26))
 
     async def reply(self, path, *, params=None, step, supplemental):
         self.assertTrue(supplemental)
@@ -82,6 +84,12 @@ class SamplingTests(unittest.IsolatedAsyncioTestCase):
             return [{'id': 'site-A'}]
         if path.endswith('/devices'):
             return inventory()
+        if path.startswith('/internal/v1/ev-charger/BOX-A'):
+            if path.endswith('/energy'):
+                self.assertEqual(params, {'dimension': 'DAY', 'startDate': '2026-12-20', 'endDate': '2026-12-26'})
+                return {'ts': ['2026-12-26'], 'evCharger': [None], 'newEnergyField': 0}
+            return {'sn': 'BOX-A', 'model': 'SMILE-EVCT11', 'setting': {'enable': False},
+                    'futureField': {'unseenFlag': True}}
         if path.endswith('/faults'):
             return copy.deepcopy(self.faults)
         self.assertEqual(path, '/internal/v1/sites/site-A/fault')
@@ -91,15 +99,65 @@ class SamplingTests(unittest.IsolatedAsyncioTestCase):
     async def test_reads_faults_and_inverter_details_without_changing_the_wallbox(self):
         await self.observer.async_sample()
         paths = [call.args[0] for call in self.api._async_get.call_args_list]
-        self.assertEqual(len(paths), 5)
+        self.assertEqual(len(paths), 9)
         self.assertFalse(any('events' in path or 'un-bind' in path or 'iterate' in path for path in paths))
         [site] = self.observer.snapshot()['optional_reads']['sites']
         self.assertEqual(len(site['faults']), 3)
         self.assertEqual(len(site['fault_details']), 2)
         self.assertEqual(site['fault_details'][0]['response']['errorCode'], 'UNKNOWN-NEW-FAULT')
         self.assertEqual(site['fault_details'][0]['response']['futureFaultMetric'], [0, None, 2])
+        [wallbox] = self.observer.snapshot()['optional_reads']['wallbox_readbacks']
+        self.assertEqual(wallbox['sources']['charge_strategy']['response']['setting']['enable'], False)
+        self.assertEqual(wallbox['sources']['energy_seven_days']['response']['evCharger'], [None])
         await self.observer.async_sample()
-        self.assertEqual(self.api._async_get.await_count, 5)
+        self.assertEqual(self.api._async_get.await_count, 9)
+
+    async def test_unavailable_direct_read_retains_raw_fields_and_other_sources_still_succeed(self):
+        await self.observer.async_sample()
+        previous = self.observer.snapshot()['optional_reads']['wallbox_readbacks'][0]['sources']['charge_strategy']
+        async def missing(path, **kwargs):
+            if path.endswith('/charge-strategy'):
+                raise PortalConnectionError(404)
+            return await self.reply(path, **kwargs)
+        self.api._async_get.side_effect = missing
+        self.now += 300
+        await self.observer.async_sample()
+        sources = self.observer.snapshot()['optional_reads']['wallbox_readbacks'][0]['sources']
+        self.assertEqual(sources['charge_strategy']['result'], 'request_failed')
+        self.assertEqual(sources['charge_strategy']['response'], previous['response'])
+        self.assertEqual(sources['charge_strategy']['observed_at'], previous['observed_at'])
+        self.assertEqual(sources['advanced_strategy']['result'], 'received')
+        self.now += 300
+        await self.observer.async_sample()
+        self.assertEqual(self.observer.snapshot()['optional_reads']['wallbox_readbacks'][0]
+                         ['sources']['charge_strategy']['result'], 'unsupported_or_forbidden_cooldown')
+
+    async def test_large_wallbox_inventory_limits_direct_requests_without_reassigning(self):
+        self.observer.bindings = lambda: {f'BOX-{letter}': 'INV-A' for letter in 'ABCDE'}
+        await self.observer.async_sample()
+        self.assertEqual(self.observer.snapshot()['optional_reads']['wallbox_reads_result'], 'too_many_wallboxes')
+        self.assertFalse(any('/ev-charger/' in call.args[0] for call in self.api._async_get.call_args_list))
+
+    async def test_cancel_during_direct_read_preserves_previous_reply_without_claiming_it_is_fresh(self):
+        await self.observer.async_sample()
+        previous = self.observer.snapshot()['optional_reads']['wallbox_readbacks'][0]['sources']['details']
+        entered = asyncio.Event()
+        async def blocked(path, **kwargs):
+            if path == '/internal/v1/ev-charger/BOX-A':
+                entered.set()
+                await asyncio.Event().wait()
+            return await self.reply(path, **kwargs)
+        self.api._async_get.side_effect = blocked
+        self.now += 300
+        task = asyncio.create_task(self.observer.async_sample())
+        await entered.wait()
+        self.observer.stop()
+        with self.assertRaises(asyncio.CancelledError):
+            await task
+        current = self.observer.snapshot()['optional_reads']['wallbox_readbacks'][0]['sources']['details']
+        self.assertEqual(current['result'], 'interrupted')
+        self.assertEqual(current['response'], previous['response'])
+        self.assertEqual(current['observed_at'], previous['observed_at'])
 
     async def test_transient_fault_failure_keeps_previous_data_and_timestamp(self):
         await self.observer.async_sample()
@@ -218,6 +276,23 @@ class SamplingTests(unittest.IsolatedAsyncioTestCase):
 class ObservationPrivacyTests(unittest.IsolatedAsyncioTestCase):
     asyncSetUp = history_tests.ApiHistoryTests.asyncSetUp
     history = history_tests.ApiHistoryTests.history
+
+    async def test_direct_energy_records_pseudonymous_wallbox_relation_and_unmapped_fields(self):
+        history = self.history()
+        payload = {'ts': ['2026-12-26'], 'evCharger': [0, None, 12.78], 'futureFormat': {'raw': False}}
+        api, _ = make_api([(200, payload)])
+        api.history = history
+        api._token, api._expires_at = 'test', float('inf')
+        await api._async_get('/internal/v1/ev-charger/PRIVATE-SERIAL/energy',
+            params={'dimension': 'DAY', 'startDate': '2026-12-20', 'endDate': '2026-12-26'},
+            step='diagnostic wallbox energy', supplemental=True)
+        with await history.async_export({}, {}) as output, ZipFile(output) as archive:
+            events = list(map(json.loads, archive.read('api-verlauf.jsonl').splitlines()))
+            self.assertEqual(events[0]['endpoint'], '/internal/v1/ev-charger/[wallbox]/energy')
+            self.assertTrue(events[0]['wallbox_serial'].startswith('id-'))
+            self.assertNotIn(b'PRIVATE-SERIAL', archive.read('api-verlauf.jsonl'))
+            [response] = map(json.loads, archive.read('api-antworten.jsonl').splitlines())
+            self.assertEqual(response['response'], payload)
 
     async def test_new_fault_sources_and_archive_remove_names_addresses_and_ids(self):
         history = self.history()

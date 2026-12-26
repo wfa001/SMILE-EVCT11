@@ -3,13 +3,14 @@ from __future__ import annotations
 
 import asyncio
 import copy
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import re
 import time
 
 SAMPLE_INTERVAL_SECONDS = 300
 _MAX_SITES = 4
 _MAX_DETAILS = 3
+_MAX_WALLBOXES = 4
 _CAPABILITY = re.compile(
     r"support|availability|(?:^|\.)(?:can[A-Z]|enable)|parallel|powerShare|threeUnbalance|"
     r"limit|controlOpen|whetherToVerify|hasLineLock", re.I)
@@ -94,8 +95,9 @@ class PortalObservations:
     require a separately verified session and are deliberately not probed.
     """
 
-    def __init__(self, api, bindings, *, clock=time.monotonic):
+    def __init__(self, api, bindings, *, clock=time.monotonic, today=None):
         self.api, self.bindings, self._clock = api, bindings, clock
+        self._today = today or (lambda: datetime.now(timezone.utc).date())
         self._running = None
         self._stopped = False
         self._next_sample = 0.0
@@ -109,9 +111,10 @@ class PortalObservations:
             self._running.cancel()
 
     def snapshot(self):
-        return copy.deepcopy({"revision": 1, "sampling_interval_seconds": SAMPLE_INTERVAL_SECONDS,
+        return copy.deepcopy({"revision": 2, "sampling_interval_seconds": SAMPLE_INTERVAL_SECONDS,
                               "optional_reads": self._sample, "wallboxes": self._wallboxes,
                               "legacy_app_sources": "not_probed_session_not_verified",
+                              "firmware_sources": "generic_service_found_wallbox_target_not_verified_not_probed",
                               "wallbox_reset": "not_verified_no_control_exposed"})
 
     def observe_wallbox(self, data, api):
@@ -155,6 +158,7 @@ class PortalObservations:
         try:
             async with asyncio.timeout(20):
                 await self._sample_sites(attempt)
+                await self._sample_wallboxes()
         except Exception as err:
             # Retain the last successful observation with its original timestamp.
             self._sample = {**self._sample, "attempted_at": attempt, "result": "request_failed",
@@ -165,6 +169,11 @@ class PortalObservations:
                            error_type=type(err).__name__, http_status=getattr(err, "status", None))
         finally:
             self._running = None
+            for row in self._sample.get("wallbox_readbacks", []):
+                for source in row["sources"].values():
+                    if source.get("result") == "collecting":
+                        source["result"] = "interrupted"
+                        self._sample["wallbox_reads_result"] = "interrupted"
 
     async def _sample_sites(self, attempt):
         sites = await self.api._async_get("/internal/v1/sites",
@@ -235,6 +244,55 @@ class PortalObservations:
         self._sample = {"attempted_at": attempt, "completed_at": _stamp(),
                         "result": ("received" if all(row.get("faults_result") == "received" for row in rows)
                                    else "partial") if scopes else "no_unique_site",
-                        "sites": rows, "interpretation": "site_fault_context_not_wallbox_status"}
+                        "sites": rows, "interpretation": "site_fault_context_not_wallbox_status",
+                        "wallbox_readbacks": self._sample.get("wallbox_readbacks", [])}
         self.api.history.record("bridge", event="portal_observation_sample", result=self._sample["result"],
                                 matched_sites=len(scopes), detail_requests=_MAX_DETAILS - detail_budget)
+
+    async def _sample_wallboxes(self):
+        """Read the charger's H5-backed resources; do not activate any settings."""
+        bindings = self.bindings()
+        if len(bindings) > _MAX_WALLBOXES:
+            self._sample["wallbox_reads_result"] = "too_many_wallboxes"
+            return
+        previous = {row["sn"]: row for row in self._sample.get("wallbox_readbacks", [])}
+        rows = self._sample["wallbox_readbacks"] = []
+        end = self._today()
+        energy_params = {"startDate": (end - timedelta(days=6)).isoformat(),
+                         "endDate": end.isoformat(), "dimension": "DAY"}
+        sources = (
+            ("details", "", None, "diagnostic wallbox details"),
+            ("charge_strategy", "/charge-strategy", None, "diagnostic wallbox charge strategy"),
+            ("advanced_strategy", "/advanced-strategy", None, "diagnostic wallbox advanced strategy"),
+            ("energy_seven_days", "/energy", energy_params, "diagnostic wallbox energy"),
+        )
+        for sn in sorted(bindings):
+            if not isinstance(sn, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", sn):
+                self._sample["wallbox_reads_result"] = "invalid_wallbox_identifier"
+                return
+            old_sources = previous.get(sn, {}).get("sources", {})
+            row = {"sn": sn, "sources": copy.deepcopy(old_sources)}
+            rows.append(row)
+            for key, suffix, params, step in sources:
+                observation = row["sources"].setdefault(key, {})
+                observation["request_params"] = params
+                cooldown_key = ("wallbox", sn, key)
+                if self._unsupported_until.get(cooldown_key, 0) > self._clock():
+                    observation["result"] = "unsupported_or_forbidden_cooldown"
+                    continue
+                observation.update(attempted_at=_stamp(), result="collecting")
+                try:
+                    payload = await self.api._async_get(f"/internal/v1/ev-charger/{sn}{suffix}",
+                        params=params, step=step, supplemental=True)
+                    observation.update(response=payload, observed_at=_stamp(), result="received", http_status=200)
+                except Exception as err:
+                    status = getattr(err, "status", None)
+                    observation.update(result="request_failed", http_status=status, error_type=type(err).__name__)
+                    if status in (403, 404):
+                        self._unsupported_until[cooldown_key] = self._clock() + 3600
+                    if status == 429:
+                        raise
+        self._sample["wallbox_reads_result"] = (
+            "received" if all(source.get("result") == "received"
+                              for row in rows for source in row["sources"].values()) else "partial")
+        self._sample["completed_at"] = _stamp()

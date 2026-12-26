@@ -217,7 +217,7 @@ class AccountSessionTests(unittest.IsolatedAsyncioTestCase):
 class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         import logging
-        from datetime import timedelta
+        from datetime import datetime, timedelta, timezone
         tree = ast.parse((ROOT / '__init__.py').read_text())
         setup = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == 'async_setup_entry')
         class RemoveImports(ast.NodeTransformer):
@@ -258,6 +258,7 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
             pass
         self.NotReady = NotReady
         ns = {'HomeAssistant': object, 'ConfigEntry': object, 'asyncio': asyncio, 'timedelta': timedelta,
+              'dt_util': SimpleNamespace(now=lambda: datetime.now(timezone.utc)),
               'AlphaESSPortalApi': lambda h, c: SimpleNamespace(history=None), 'ApiHistory': lambda *a, **k: self.history,
               'diagnostic_build': lambda: {}, 'discover': self.discover, 'merge_bindings': merge_bindings,
               'resolve_assignments': D['resolve_assignments'], 'exclude_owned': D['exclude_owned'],

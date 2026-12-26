@@ -1123,6 +1123,10 @@ class AlphaESSPortalApi:
             "diagnostic site devices": "/internal/v1/sites/[site]/devices",
             "diagnostic site faults": "/internal/v1/sites/[site]/faults",
             "diagnostic fault detail": "/internal/v1/sites/[site]/fault",
+            "diagnostic wallbox details": "/internal/v1/ev-charger/[wallbox]",
+            "diagnostic wallbox charge strategy": "/internal/v1/ev-charger/[wallbox]/charge-strategy",
+            "diagnostic wallbox advanced strategy": "/internal/v1/ev-charger/[wallbox]/advanced-strategy",
+            "diagnostic wallbox energy": "/internal/v1/ev-charger/[wallbox]/energy",
         }
         capture_response = not supplemental or step in {
             "site daily energy", "site energy seven days", *diagnostic_paths,
@@ -1132,6 +1136,10 @@ class AlphaESSPortalApi:
         elif capture_response:
             # Keep the operational payload; never expose the private site URL.
             event["endpoint"] = diagnostic_paths.get(step, "/internal/v1/sites/[site]/energy")
+            if step.startswith("diagnostic wallbox ") and path.startswith("/internal/v1/ev-charger/"):
+                # The history filter pseudonymizes this field. Keep the relation
+                # even if an energy response itself does not contain a serial.
+                event["wallbox_serial"] = path.split("/")[4]
         try:
             await self._async_token()
         except (AuthenticationError, PortalConnectionError) as err:
