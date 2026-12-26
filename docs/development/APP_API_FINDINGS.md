@@ -124,6 +124,11 @@ gelesenen Wert, nicht auf den physisch gemessenen Strom oder die Phasen.
 
 ## Nächste Live-Mitschnitte
 
+Die ausführliche [Ladetest-Checkliste T01–T13](LIVE_CHARGE_TEST_PLAN.md)
+ergänzt die folgende kompakte Übersicht: zehn Minuten je Ladeeinstellung,
+optionale G2T-Phasenwahl und Zeitsteuerung, Wakeup-/Shelly-Protokoll sowie
+Export direkt nach dem Versuch und nach Erscheinen des verzögerten Ladeberichts.
+
 G1T und G2T bitte getrennt aufzeichnen. Ein kurzer Aktionszettel mit lokaler
 Uhrzeit genügt; keine Passwort- oder Seriennummernliste mitschicken.
 

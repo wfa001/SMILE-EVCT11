@@ -7,6 +7,7 @@ Die Dashboard-Dokumente bewahren die damaligen Entwürfe und Prüfungen. Begriff
 | Notiz | Thema |
 | --- | --- |
 | [App-Befunde und Diagnose](APP_API_FINDINGS.md) | Beleggrenzen für zusätzliche Einstellungen und Reset, Hintergrunddaten und nächste G1T-/G2T-Livetests (25.12.2026) |
+| [Ladetest mit Fahrzeug](LIVE_CHARGE_TEST_PLAN.md) | Checkliste T01–T13, Beobachtungszeiten, G1T-/G2T-Grenzen, Wakeup-Protokoll und zwei Diagnose-Exporte (26.12.2026) |
 | [Nachgeladene Wallbox-Seiten](H5_WALLBOX_FINDINGS.md) | Firmware-Dienst, G1T-ESS-Freigabe/Modbus-Hinweis, direkte Wallbox-API und weitere Funktionen (25.–26.12.2026) |
 | [Lokale Modbus-Steuerung](MODBUS_WALLBOX_FINDINGS.md) | Ziel: Modbus TCP bei bestehender ESS-Verbindung; EVC-Register als unbestätigte Prüfspur, nächste Lesetests und Abgrenzung zum ungeeigneten G1T-RTU-Masterersatz (26.12.2026) |
 | [Dashboard-Entwurf](DASHBOARD.md) | Automatische Ansichten, Vorlagenexport, Registry und ursprüngliche Prüfplanung |
