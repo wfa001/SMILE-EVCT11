@@ -65,6 +65,30 @@ ein Auftrag ausgelöst wurde. Nur dann lässt sich die Rückmeldung „Bereits i
 Portal gesetzt“ prüfen; manche Bedienelemente senden bei unverändertem Wert
 keinen neuen Auftrag.
 
+## T14 – Start nach Ruhephase ohne und mit bestehendem Wakeup
+
+Optionaler, beaufsichtigter Vergleich für ein Fahrzeug mit bekanntem
+Wiederanlaufproblem. Diesen Test getrennt von T10–T12 planen: Zwischenzeitliche
+Ladungen, Phasenwechsel oder andere Befehle würden die Ruhephase verändern.
+Es wird kein Wallbox-Reset ausgelöst. Die Verbindung zum Wechselrichter und
+die vorhandene Verkabelung bleiben bestehen.
+
+- [ ] **Vorbereiten:** Manuellen Betrieb und einen unterstützten Modus mit ausreichendem zulässigem Sollstrom wählen. Ladebedarf und Fahrzeug-Ladelimit prüfen. Ladung regulär stoppen, Fahrzeug angeschlossen lassen und normalen geschlossenen CP-Zustand prüfen.
+- [ ] **A – Ohne externen Wakeup:** Nur für diesen beaufsichtigten Abschnitt die automatische externe Wakeup-Auslösung pausieren; den CP-Kontakt selbst im normalen verbundenen Zustand belassen. Fahrzeug ungestört ruhen lassen, beispielsweise 60–90 Minuten. Diese Wartezeit ist eine Testbedingung, kein sicherer Nachweis des Fahrzeug-Schlafzustands. Öffnen/Entriegeln, Fernbedienung und Fahrzeug-App währenddessen vermeiden; weitere Zugriffe oder Wakeup-Auslöser notieren.
+- [ ] Danach genau einen normalen Start über die Bridge anfordern. Rückmeldung, Status und unabhängige Leistung zehn Minuten beobachten. Keinen weiteren Start, Moduswechsel oder CP-Impuls unbemerkt dazwischenschieben.
+- [ ] **B – Bestehenden Wakeup vergleichen:** Falls keine Ladung beginnt, den vorhandenen erprobten externen Wakeup kontrolliert wieder verwenden. Zeitpunkt von Auslösung, CP-Rückkehr und tatsächlichem Ladebeginn notieren; verfügbaren HA-Automationsverlauf sichern. Keine neuen Hardware- oder API-Resetversuche.
+- [ ] Normale Wakeup-Automatik und gewünschte Ladeeinstellungen wiederherstellen. Zeitpunkt und Ergebnis einschließlich eines möglichen Fehlschlags ins Aktionsprotokoll aufnehmen und die erweiterte ZIP rechtzeitig exportieren.
+
+Beginnt die Ladung erst nach B, war in diesem Versuch zusätzliche Hilfe nötig.
+Beginnt sie bereits bei A, ist ein Start ohne externen Impuls beobachtet; ein
+gezielter nativer Wakeup ist damit noch nicht bewiesen, da das Fahrzeug auch
+noch wach gewesen sein könnte. Status „Warten auf Antwort des E-Autos“ und
+0 W allein sind kein Beweis für Schlaf oder ein reines Wakeup-Problem.
+
+Die Bridge-ZIP protokolliert externe Shelly-Impulse derzeit nicht automatisch
+als eigene Wakeup-Ereignisse. Deshalb sind Aktionszeit und Automationsverlauf
+für die Trennung der beiden Ursachen nötig. [Erneute Datenprüfung](APP_API_FINDINGS.md#fahrzeug-wakeup-erneute-prüfung-am-26-dezember-2026).
+
 ## Kurzes Aktionsprotokoll
 
 Lokale Uhrzeit verwenden und ungeplante Eingriffe ebenfalls notieren. Die

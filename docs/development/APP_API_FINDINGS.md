@@ -41,6 +41,49 @@ zu G1T/G2T gehörender Wallbox-Werksreset oder sicherer Wallbox-Neustart über d
 von der Bridge verwendete Portal-API belegt. Die Suchtreffer betreffen überwiegend
 das ESS, Kontopasswörter, WLAN-Einrichtung oder das Entfernen der Gerätezuordnung.
 
+## Fahrzeug-Wakeup: erneute Prüfung am 26. Dezember 2026
+
+Neun lokal vorliegende Diagnose-ZIPs einschließlich des Mitschnitts vom
+20. Dezember wurden erneut nach Wakeup-, CP-/Pilot-, Reset- und verwandten
+Feldern sowie Befehlswerten durchsucht. Die 338.020 JSONL-Einträge enthalten
+auch wiederholte Beobachtungen; sie sind keine ebenso große Zahl unabhängiger
+Gerätetests. Darin ist kein eigenständiger Fahrzeug-Wakeup-Befehl belegt.
+
+Auch die nativen Wallbox-Seiten/-Modelle und die untersuchten H5-Wallbox-Module
+liefern keinen nachvollzogenen CP-Unterbrechungs- oder Replug-Aufruf. Die H5-
+Steuerung verwendet `POST /internal/v1/ev-charger/{WallboxSN}/events` mit den
+beobachteten Steuerwerten `START` und `STOP`. Aus dem Clientumfang folgt keine
+vollständige Aussage über alle intern möglichen Serverbefehle; unbestätigte
+Steuerwerte werden nicht auf Verdacht gesendet.
+
+Die auffälligen App-Felder `wakeupSoc`, `wakeupSoc2` und `Wakeup_Soc` gehören
+in den nachverfolgten Ansichten zur Off-Grid-/Speicherregelung. Beispielsweise
+verarbeitet `ChargeModel` gleichzeitig `isSupportOffGridSocControl`; die Ansicht
+`ChargeAndDischargeSettingsPage._buildOffGridSoc` (`0x1d4bea4`) verwendet
+die Off-Grid-Wakeup-SOC-Hilfe. Das ist kein Fahrzeug-Wakeup-Schalter.
+
+Ein [früherer eigener Testbericht](https://www.storion4you.de/thread/1304-evcc-co-alpha-ess/?postID=19959#post19959)
+beschreibt, dass ein OCPP-Reset der G2T den e-208 aufweckte. Das ist eine
+konkrete historische Beobachtung eines anderen Steuerwegs. Welches Signal den
+Wiederanlauf bewirkte, ob es mit heutiger Firmware reproduzierbar ist und ob
+gleichzeitige ESS-Steuerung funktioniert, ist damit nicht geklärt. Ein OCPP-
+Reset ist kein nachgewiesener gezielter Wakeup über die Portal-API. Daraus wird
+keine Reset- oder Wakeup-Entität abgeleitet.
+
+Die privat geprüfte gespeicherte `wallbox_wakeup.yaml` (Version 8,
+31.10.2026) erzeugt den Wakeup dagegen über ein externes Shelly-CP-Relais:
+Auslösen, kurze Unterbrechung und Rückkehr in den normalen verbundenen Zustand.
+Das ist eine andere Ursache als ein von der Wallbox selbst erzeugter Impuls.
+Ein erfolgreicher Ladestart bei laufender Automatik beweist deshalb keinen
+nativen Wallbox-Wakeup. Die Bridge-ZIP kennzeichnet diese externen Impulse
+derzeit nicht automatisch als eigene Wakeup-Ereignisse; Aktionszeit und
+vorhandener HA-Automationsverlauf sind für die Zuordnung nötig.
+
+Der ergänzte [Test T14](LIVE_CHARGE_TEST_PLAN.md#t14--start-nach-ruhephase-ohne-und-mit-bestehendem-wakeup)
+vergleicht einen einzelnen Start nach einer Ruhephase ohne externen Impuls mit
+dem vorhandenen, erprobten Wakeup. Kein Neustart, keine Kabeländerung und kein
+experimenteller API-Befehl werden dafür ausgeführt.
+
 ## G1T-Sitzungsenergie: interessante Spur, noch kein neuer Sensor
 
 `ChargingPileRunStatusModel.curChargeEnergy` (`0x1da9ca0`) liest einen dynamisch
@@ -124,7 +167,7 @@ gelesenen Wert, nicht auf den physisch gemessenen Strom oder die Phasen.
 
 ## Nächste Live-Mitschnitte
 
-Die ausführliche [Ladetest-Checkliste T01–T13](LIVE_CHARGE_TEST_PLAN.md)
+Die ausführliche [Ladetest-Checkliste T01–T14](LIVE_CHARGE_TEST_PLAN.md)
 ergänzt die folgende kompakte Übersicht: zehn Minuten je Ladeeinstellung,
 optionale G2T-Phasenwahl und Zeitsteuerung, Wakeup-/Shelly-Protokoll sowie
 Export direkt nach dem Versuch und nach Erscheinen des verzögerten Ladeberichts.
