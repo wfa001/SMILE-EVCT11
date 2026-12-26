@@ -146,7 +146,7 @@ def _portal_feedback(entity: str) -> dict:
         f"{{%- set confirmed = as_timestamp(state_attr({api}, 'Im Portal bestätigt am'), default=none) -%}}"
         "{%- if result == 'Bestätigung ausstehend' and sent is not none and as_timestamp(now()) - sent >= 120 -%}"
         "{%- set result = 'Nicht bestätigt' -%}{%- endif -%}"
-        "{%- if result == 'Im Portal bestätigt' and confirmed is not none and as_timestamp(now()) - confirmed >= 300 -%}"
+        "{%- if result in ['Im Portal bestätigt', 'Bereits im Portal gesetzt'] and confirmed is not none and as_timestamp(now()) - confirmed >= 300 -%}"
         "{%- set result = none -%}{%- endif -%}"
         "{%- if result and result != 'Keine Übertragung erfasst' %}\n\n"
         "Letzte Einstellungsübertragung: **{{ result }}**."

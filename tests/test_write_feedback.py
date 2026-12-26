@@ -52,6 +52,8 @@ class FeedbackTests(unittest.TestCase):
         self.assertEqual(self.feedback.state, 'Nicht bestätigt')
         self.feedback.observe({'g2T': {'chargeCurrent': 11}}, revision)
         self.assertEqual(self.feedback.state, 'Im Portal bestätigt')
+        self.assertTrue(self.feedback.confirmed_late)
+        self.assertEqual(self.feedback.confirmation_ms, 121000)
 
     def test_old_request_cannot_confirm_a_newer_request(self):
         revision = self.accept()
@@ -150,13 +152,30 @@ class PatchFeedbackTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(portal.sent, ['readback scheduled'])
         self.assertIsNone(portal._settings_request_context)
 
-    async def test_no_op_and_validation_error_do_not_create_transmission(self):
+    async def test_already_set_replaces_old_failure_without_creating_transmission(self):
         portal = Portal()
+        ticket = portal.settings_feedback.begin({('g2T', 'chargeCurrent'): (11, 'Ladestrom')})
+        portal.settings_feedback.failed(ticket, rejected=True)
+        self.assertEqual(portal.settings_feedback.state, 'Vom Portal abgelehnt')
         await portal.async_update_wallbox_settings(charge_current=6)
+        self.assertEqual(portal.settings_feedback.state, 'Bereits im Portal gesetzt')
+        self.assertIsNone(portal.settings_feedback.sent_at)
+        self.assertIsNotNone(portal.settings_feedback.confirmed_at)
         with self.assertRaises(ValueError):
             await portal.async_update_wallbox_settings(charge_current=17)
-        self.assertEqual(portal.settings_feedback.state, 'Keine Übertragung erfasst')
+        self.assertEqual(portal.settings_feedback.state, 'Bereits im Portal gesetzt')
         self.assertEqual(portal.sent, [])
+
+    async def test_already_set_period_invalidates_an_older_pending_request(self):
+        portal = Portal()
+        await portal.async_update_wallbox_settings(charge_current=11)
+        older = portal.settings_feedback.revision
+        await portal.async_update_time_period(0, start_time='08:00')
+        self.assertEqual(portal.settings_feedback.state, 'Bereits im Portal gesetzt')
+        self.assertGreater(portal.settings_feedback.revision, older)
+        portal.settings_feedback.observe(portal.configuration['evCharger'][0], older)
+        self.assertEqual(portal.settings_feedback.state, 'Bereits im Portal gesetzt')
+        self.assertEqual(portal.sent, ['readback scheduled'])
 
     async def test_transport_error_or_cancellation_does_not_claim_rejection(self):
         for error in (TimeoutError(), asyncio.CancelledError()):

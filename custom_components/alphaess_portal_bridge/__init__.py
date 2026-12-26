@@ -21,7 +21,8 @@ from homeassistant.components import persistent_notification
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
+from homeassistant.util import dt as dt_util
 
 from .api import AlphaESSPortalApi, AuthenticationError, PortalConnectionError
 from .account import BoundPortalApi
@@ -41,6 +42,7 @@ from .const import (
 )
 from .coordinator import AlphaESSWallboxCoordinator
 from .diagnostics_archive import DiagnosticsArchiveView, DiagnosticsDownloadView
+from .portal_observations import PortalObservations, SAMPLE_INTERVAL_SECONDS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -218,6 +220,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await async_setup_dashboard(hass, entry, root)
         except Exception:
             _LOGGER.exception("Managed dashboard unavailable; wallbox integration remains active")
+        observer = PortalObservations(parent, lambda: {
+            sn: co.api._system_serial for sn, co in boxes.items() if not co.api._binding_missing},
+            today=lambda: dt_util.now().date())
+        for co in boxes.values():
+            co.portal_observer = observer
+            if co.last_update_success:
+                try:
+                    observer.observe_wallbox(co.data or {}, co.api)
+                except Exception:
+                    history.record("bridge", event="portal_field_observation_failed")
+        entry.async_on_unload(observer.stop)
+        entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, lambda _event: observer.stop()))
+        entry.async_on_unload(async_call_later(hass, 15, observer.async_sample))
+        entry.async_on_unload(async_track_time_interval(
+            hass, observer.async_sample, timedelta(seconds=SAMPLE_INTERVAL_SECONDS)))
         return True
     except Exception as err:
         for co in boxes.values():

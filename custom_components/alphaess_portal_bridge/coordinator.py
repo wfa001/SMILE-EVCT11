@@ -103,6 +103,12 @@ class AlphaESSWallboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             history.record("bridge", event="selected_status", poll=poll,
                            source=data.get("wallbox_status_source"), status=status.get("status"),
                            power=status.get("power"), settings_read_ok=data.get("configuration_read_ok"))
+            if observer := getattr(self, "portal_observer", None):
+                try:
+                    observer.observe_wallbox(data, self.api)
+                except Exception:
+                    # Optional field research must never break status updates.
+                    history.record("bridge", event="portal_field_observation_failed")
 
     @property
     def api_connection_status(self) -> str:

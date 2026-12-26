@@ -1,0 +1,122 @@
+# Ladetest für eine aussagekräftige erweiterte Diagnose
+
+Stand: 26. Dezember 2026. Manueller Testplan für den erweiterten Datensammler
+aus PR #62. Er startet keine automatische Testsequenz. G1T und G2T werden in
+getrennten Durchläufen untersucht; nur die am jeweiligen Modell unterstützten
+Bedienelemente verwenden.
+
+Ziel ist eine zusammenhängende Aufzeichnung von Einstecken, Befehlen,
+Portal-Rückmeldungen, tatsächlicher Ladeleistung, Sitzungsenergie und Ladeende.
+Die direkte Verbindung zwischen Wallbox und Wechselrichter bleibt bestehen.
+Modbus-Abfragen, Firmwareänderungen, Reset und Entbinden gehören nicht dazu.
+
+## Vorbereitung
+
+- [ ] Eine Testversion mit dem Stand von PR #62 installieren und die Bridge starten.
+- [ ] API-/Bridge-Verlaufsaufzeichnung eingeschaltet lassen und freien Speicher prüfen.
+- [ ] Fahrzeug mit genügend freier Akkukapazität bereitstellen. Fahrzeug-Ladelimit notieren; Vollladen auf 100 % ist keine Voraussetzung.
+- [ ] Datum, G1T/G2T-Profil, Bridge-Version und verfügbare Firmwareversionen notieren. Keine Seriennummern, Adressen oder Zugangsdaten in den Aktionszettel aufnehmen.
+- [ ] Bisherige Lademodi, Phasenwahl und Zeitfenster notieren, damit die normale Ladung anschließend wieder eingerichtet werden kann. Genug Zeit bis zum Ende eines günstigen Tariffensters einplanen.
+- [ ] Falls vorhanden, die unabhängige Shelly-Messung mitlaufen lassen; idealerweise Leistung je Phase erfassen.
+- [ ] Andere Steuerungen sollen nicht unbemerkt gleichzeitig Einstellungen ändern. Eine benötigte Wakeup-Automation darf laufen; ihre Auslösungen und zusätzlichen Befehle mit Uhrzeit notieren. Dieser Plan belegt noch keine Kompatibilität mit einer bestimmten Wakeup-YAML.
+
+Die Zusatzquellen werden etwa alle fünf Minuten gelesen. Deshalb jede
+Ladeeinstellung möglichst **zehn Minuten** halten. Live-Status und bestehende
+Bridge-Abfragen laufen in ihrem normalen Takt weiter. Nicht unterstützte
+Zusatzquellen können in der ZIP als Fehler oder pausiert erscheinen; ihr
+Fehlen ist keine Aussage darüber, ob das Fahrzeug lädt.
+
+## Grundtest T01–T09
+
+Immer nur eine Einstellung ändern. Start/Stopp in diesen Abschnitten im
+manuellen Betrieb verwenden. Bei einem fehlgeschlagenen Befehl die Rückmeldung
+abwarten; einen erneuten Versuch mit eigener Uhrzeit protokollieren.
+
+| Erledigt | Test | Aktion | Beobachtungszeit / Auswertungsziel |
+| --- | --- | --- | --- |
+| [ ] | **T01 – Ausgangszustand** | Auto nicht angeschlossen; Ausgangseinstellungen erfassen. | 5–10 Minuten: Verbindung, Status, Energie-Ausgangswerte und Anlagenfehler. |
+| [ ] | **T02 – Nur einstecken** | Manuellen Betrieb wählen, Auto anstecken, noch nicht starten. | 10 Minuten: Statusfolge, Fahrzeugerkennung, Verriegelung und mögliches Statuswechseln. |
+| [ ] | **T03 – Start mit 6 A** | Unterstützten Modus für kundenspezifische Ladeleistung wählen, 6 A setzen und einmal starten. | 10 Minuten: Befehlsrückmeldung, tatsächlicher Start, Leistung und Energieentwicklung. Falls diese Einstellung nicht angeboten wird, als nicht durchführbar notieren. |
+| [ ] | **T04 – Auf 10 A erhöhen** | Während der Ladung nur den Sollstrom auf 10 A ändern. | 10 Minuten: Portalbestätigung und gemessene Leistung mit Zeitversatz vergleichen. |
+| [ ] | **T05 – Auf 16 A erhöhen** | Nur den Sollstrom auf 16 A ändern, soweit für die Anlage zulässig. | 10 Minuten: höhere Last, Stromgrenzen und Fehlerkontext beobachten. Andernfalls zulässigen Höchstwert notieren. |
+| [ ] | **T06 – Unterbrechen** | Regulär stoppen, Fahrzeug angeschlossen lassen. | 10 Minuten: tatsächlicher Stopp, Status und Verhalten der Sitzungsenergie. |
+| [ ] | **T07 – Erneut starten** | Mit derselben Einstellung wieder starten. | 10 Minuten: Wiederanlauf sowie Fortführung oder Rücksetzung der Energiezähler. |
+| [ ] | **T08 – Natürliches Ladeende** | Gewünschte normale Ladeeinstellung wiederherstellen und bis zum Fahrzeug-Ladelimit laden lassen. | Ladeende ohne Stopptaste beobachten; danach weitere 30–60 Minuten angeschlossen lassen. Späte Energieänderungen mit erfassen. |
+| [ ] | **T09 – Abstecken** | Kabel entfernen. | Weitere 10 Minuten: Status, Verriegelung und erhaltene oder verschwindende Energiewerte vergleichen. |
+
+Bei T03–T05 keine bestimmte Wattzahl voraussetzen: Fahrzeug, tatsächlich
+genutzte Phasen und Spannung beeinflussen die Leistung. Ein im Portal
+gespeicherter Sollwert belegt noch keine physische Umsetzung. Eine G1T ohne
+Sitzungsenergiesensor benötigt für den Test keinen solchen Sensor; maßgeblich
+bleiben die tatsächlich gelieferten Rohfelder.
+
+## Optionale Erweiterungen während des Durchlaufs
+
+Diese Abschnitte nach T07 und vor dem abschließenden T08/T09 durchführen.
+Nicht unterstützte oder zeitlich nicht mögliche Tests als ausgelassen markieren.
+
+- [ ] **T10 – G2T-Phasenwahl:** Nur die vorgesehene, unterstützte Phasenwahl verwenden. Für den ersten Durchlauf regulär stoppen, auf einphasig umstellen, neu starten und zehn Minuten beobachten. Danach regulär stoppen, auf dreiphasig umstellen, neu starten und erneut zehn Minuten beobachten. Tatsächliche Leistung je Phase mit dem Sollwert vergleichen. Kein Umschalten über Sicherungen. **Bei G1T entfällt dieser Test; sie unterstützt keine Software-Phasenschaltung.** Ein Wechsel während laufender Ladung ist ein späterer eigener Versuch und nicht Teil dieses ersten Durchlaufs.
+- [ ] **T11 – Lademodi:** Die tatsächlich angebotenen Modi einzeln testen, beispielsweise Schon-/Standardladung, Schnellladung und kundenspezifische Ladeleistung. Jeweils zehn Minuten halten und nur den Modus ändern. Bei Zeitsteuerung gehört der Lademodus zum jeweiligen Zeitfenster; Start/Stopp-Buttons sind dort kein manueller Testweg.
+- [ ] **T12 – Zeitsteuerung:** Einen echten Start und Stopp an einer Zeitfenstergrenze aufzeichnen, vorzugsweise mit einem vorhandenen Zeitfenster. Jeweils ausreichend Zeit davor und danach erfassen. Falls ein eigenes Testfenster eingerichtet wird, bisherige Einstellungen danach wiederherstellen. Der Sammler selbst garantiert weder automatisches Fertigladen noch ein Tarifende.
+
+Optional kann nach einer bestätigten Einstellung derselbe Wert nochmals über
+eine unterstützte Bedienung angefordert werden. Notieren, ob dabei überhaupt
+ein Auftrag ausgelöst wurde. Nur dann lässt sich die Rückmeldung „Bereits im
+Portal gesetzt“ prüfen; manche Bedienelemente senden bei unverändertem Wert
+keinen neuen Auftrag.
+
+## T14 – Start nach Ruhephase ohne und mit bestehendem Wakeup
+
+Optionaler, beaufsichtigter Vergleich für ein Fahrzeug mit bekanntem
+Wiederanlaufproblem. Diesen Test getrennt von T10–T12 planen: Zwischenzeitliche
+Ladungen, Phasenwechsel oder andere Befehle würden die Ruhephase verändern.
+Es wird kein Wallbox-Reset ausgelöst. Die Verbindung zum Wechselrichter und
+die vorhandene Verkabelung bleiben bestehen.
+
+- [ ] **Vorbereiten:** Manuellen Betrieb und einen unterstützten Modus mit ausreichendem zulässigem Sollstrom wählen. Ladebedarf und Fahrzeug-Ladelimit prüfen. Ladung regulär stoppen, Fahrzeug angeschlossen lassen und normalen geschlossenen CP-Zustand prüfen.
+- [ ] **A – Ohne externen Wakeup:** Nur für diesen beaufsichtigten Abschnitt die automatische externe Wakeup-Auslösung pausieren; den CP-Kontakt selbst im normalen verbundenen Zustand belassen. Fahrzeug ungestört ruhen lassen, beispielsweise 60–90 Minuten. Diese Wartezeit ist eine Testbedingung, kein sicherer Nachweis des Fahrzeug-Schlafzustands. Öffnen/Entriegeln, Fernbedienung und Fahrzeug-App währenddessen vermeiden; weitere Zugriffe oder Wakeup-Auslöser notieren.
+- [ ] Danach genau einen normalen Start über die Bridge anfordern. Rückmeldung, Status und unabhängige Leistung zehn Minuten beobachten. Keinen weiteren Start, Moduswechsel oder CP-Impuls unbemerkt dazwischenschieben.
+- [ ] **B – Bestehenden Wakeup vergleichen:** Falls keine Ladung beginnt, den vorhandenen erprobten externen Wakeup kontrolliert wieder verwenden. Zeitpunkt von Auslösung, CP-Rückkehr und tatsächlichem Ladebeginn notieren; verfügbaren HA-Automationsverlauf sichern. Keine neuen Hardware- oder API-Resetversuche.
+- [ ] Normale Wakeup-Automatik und gewünschte Ladeeinstellungen wiederherstellen. Zeitpunkt und Ergebnis einschließlich eines möglichen Fehlschlags ins Aktionsprotokoll aufnehmen und die erweiterte ZIP rechtzeitig exportieren.
+
+Beginnt die Ladung erst nach B, war in diesem Versuch zusätzliche Hilfe nötig.
+Beginnt sie bereits bei A, ist ein Start ohne externen Impuls beobachtet; ein
+gezielter nativer Wakeup ist damit noch nicht bewiesen, da das Fahrzeug auch
+noch wach gewesen sein könnte. Status „Warten auf Antwort des E-Autos“ und
+0 W allein sind kein Beweis für Schlaf oder ein reines Wakeup-Problem.
+
+Die Bridge-ZIP protokolliert externe Shelly-Impulse derzeit nicht automatisch
+als eigene Wakeup-Ereignisse. Deshalb sind Aktionszeit und Automationsverlauf
+für die Trennung der beiden Ursachen nötig. [Erneute Datenprüfung](APP_API_FINDINGS.md#fahrzeug-wakeup-erneute-prüfung-am-26-dezember-2026).
+
+## Kurzes Aktionsprotokoll
+
+Lokale Uhrzeit verwenden und ungeplante Eingriffe ebenfalls notieren. Die
+Leistungsanzeige in Home Assistant ist keine unabhängige Gegenmessung; eine
+vorhandene Shelly-Messung deshalb getrennt kennzeichnen.
+
+| Lokale Uhrzeit | Test | Aktion / gewünschter Wert | Rückmeldung / tatsächliche Beobachtung |
+| --- | --- | --- | --- |
+| 22:10 | T03 | Start mit 6 A | Zeitpunkt der Rückmeldung und tatsächlicher Ladebeginn |
+| 22:20 | T04 | Auf 10 A geändert | Zeitpunkt der gemessenen Leistungsänderung |
+| 22:30 | T05 | Auf 16 A geändert | Leistung, Status oder Fehlermeldung |
+| 22:40 | T06 | Stopp gedrückt | Zeitpunkt des tatsächlichen Stopps |
+
+Die Uhrzeiten sind Beispiele. Für die spätere Auswertung reichen tatsächliche
+Aktionszeiten, durchgeführte/ausgelassene Testnummern und auffällige Beobachtungen.
+Sichtbare Energiewerte in App, Bridge und gegebenenfalls Gegenmessung bei T06,
+T07 und T08 zusätzlich notieren.
+
+## Export und später Ladebericht
+
+- [ ] **Export 1:** Nach T09 die **erweiterte Diagnose-ZIP** über das Wallbox-Bridge-Dashboard herunterladen. Liegt T01 sonst mehr als 24 Stunden zurück, bereits früher eine zusätzliche ZIP sichern. Die normale Home-Assistant-Diagnose-JSON ersetzt diese ZIP nicht.
+- [ ] **T13 – Verzögerter Ladebericht:** Sobald der AlphaESS-Ladebericht tatsächlich erschienen ist, seine Verfügbarkeit und Werte notieren und eine zweite erweiterte ZIP sichern. Nicht mit dem ersten Export darauf warten: Der lokale Verlauf wird nur 24 Stunden aufbewahrt.
+- [ ] Beide ZIPs zusammen mit dem Aktionsprotokoll privat zur Auswertung übermitteln. Bekannte persönliche Daten werden bereinigt bzw. pseudonymisiert; beliebige neue Freitextfelder sind nicht pauschal als anonym zugesichert.
+
+Sieben Tage Zusatz-Energiedaten sind keine siebentägige vollständige
+API-Aufzeichnung. Falls der Bericht erst nach Ablauf der Aufbewahrung erscheint,
+bewahrt Export 1 die ursprüngliche Ladung; Export 2 ergänzt den späteren Stand.
+
+[Anleitung zum ZIP-Download](../diagnose.md#diagnose-zip-herunterladen) ·
+[App-Befunde](APP_API_FINDINGS.md) ·
+[Direkte Wallbox-Quellen](H5_WALLBOX_FINDINGS.md)

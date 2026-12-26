@@ -217,7 +217,7 @@ class AccountSessionTests(unittest.IsolatedAsyncioTestCase):
 class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
     async def asyncSetUp(self):
         import logging
-        from datetime import timedelta
+        from datetime import datetime, timedelta, timezone
         tree = ast.parse((ROOT / '__init__.py').read_text())
         setup = next(n for n in tree.body if isinstance(n, ast.AsyncFunctionDef) and n.name == 'async_setup_entry')
         class RemoveImports(ast.NodeTransformer):
@@ -242,7 +242,7 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
         def track(hass, fn, interval):
             self.timers.append((fn, interval))
             return lambda: None
-        self.history = SimpleNamespace(record=Mock(), add_identifier=Mock(), async_flush=AsyncMock(), async_close=AsyncMock())
+        self.history = SimpleNamespace(enabled=True, record=Mock(), add_identifier=Mock(), async_flush=AsyncMock(), async_close=AsyncMock())
         def api_factory(hass, config, parent, binding, history, lock):
             api = Bound(hass, config, parent, binding, history, lock)
             api.wallbox_generation = lambda data: (data or {}).get('profile')
@@ -258,6 +258,7 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
             pass
         self.NotReady = NotReady
         ns = {'HomeAssistant': object, 'ConfigEntry': object, 'asyncio': asyncio, 'timedelta': timedelta,
+              'dt_util': SimpleNamespace(now=lambda: datetime.now(timezone.utc)),
               'AlphaESSPortalApi': lambda h, c: SimpleNamespace(history=None), 'ApiHistory': lambda *a, **k: self.history,
               'diagnostic_build': lambda: {}, 'discover': self.discover, 'merge_bindings': merge_bindings,
               'resolve_assignments': D['resolve_assignments'], 'exclude_owned': D['exclude_owned'],
@@ -269,10 +270,17 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
               'CONF_UPDATE_INTERVAL': 'interval', 'DEFAULT_UPDATE_INTERVAL_SECONDS': 30,
               'DOMAIN': 'bridge', 'PLATFORMS': [], 'EVENT_HOMEASSISTANT_STOP': 'stop',
               'async_track_time_interval': track, '_cleanup_old_entities': Mock(),
+              'async_call_later': lambda *args: lambda: None,
+              **{name: value for name, value in runpy.run_path(str(ROOT / 'portal_observations.py')).items()
+                 if name in {'PortalObservations', 'SAMPLE_INTERVAL_SECONDS'}},
               'persistent_notification': SimpleNamespace(async_create=Mock(), async_dismiss=Mock()),
               '_LOGGER': logging.getLogger('test-account'), 'async_setup_dashboard': AsyncMock()}
         exec(compile(ast.fix_missing_locations(ast.Module(body=[setup], type_ignores=[])), 'account setup', 'exec'), ns)
         self.setup = ns['async_setup_entry']
+
+    async def rediscover(self):
+        callback = next(fn for fn, interval in self.timers if fn.__name__ == 'rediscover')
+        await callback(None)
 
     async def test_startup_after_swap_preserves_entry_and_identity_then_rediscovers(self):
         self.assertTrue(await self.setup(self.hass, self.entry))
@@ -281,7 +289,7 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(root.api._system_serial, 'NEW-INV')
         self.assertEqual(self.entry.entry_id, 'same-entry')
         self.discover.return_value = parse_devices([inventory('NEWER-INV')])
-        await self.timers[-1][0](None)
+        await self.rediscover()
         self.assertEqual(self.entry.data['wallboxes']['BOX-A']['identity'], 'OLD-INV')
         self.assertEqual(self.entry.data['wallboxes']['BOX-A']['system_serial'], 'NEWER-INV')
         self.manager.async_reload.assert_awaited_once_with('same-entry')
@@ -301,7 +309,7 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
         await self.setup(self.hass, self.entry)
         before = copy.deepcopy(self.entry.data)
         self.discover.side_effect = PortalConnectionError(503)
-        await self.timers[-1][0](None)
+        await self.rediscover()
         self.assertEqual(self.entry.data, before)
         self.manager.async_reload.assert_not_awaited()
 
@@ -318,7 +326,7 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
     async def test_new_box_adds_on_rediscovery_and_old_box_is_not_deleted(self):
         await self.setup(self.hass, self.entry)
         self.discover.return_value = parse_devices([inventory('NEW-INV', ('BOX-B',))])
-        await self.timers[-1][0](None)
+        await self.rediscover()
         stored = self.entry.data['wallboxes']
         self.assertTrue(stored['BOX-A']['missing'])
         self.assertFalse(stored['BOX-B']['missing'])

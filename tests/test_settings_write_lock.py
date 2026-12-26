@@ -76,6 +76,7 @@ def load_production_methods():
         "Any": typing.Any,
         "PortalConnectionError": PortalConnectionError,
         **runpy.run_path(str(API_FILE.parent / "schedule.py")),
+        **runpy.run_path(str(API_FILE.parent / "write_feedback.py")),
     }
     exec(compile(module, str(API_FILE), "exec"), namespace)
     cls = namespace["ExtractedPortalMethods"]
