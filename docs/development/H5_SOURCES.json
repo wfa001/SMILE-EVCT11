@@ -6,6 +6,13 @@
   "hardware_requests_executed": false,
   "assets": [
     {
+      "file": "command-management-B2eSsCo5.js",
+      "url": "https://h5-app.alphaess.com/assets/command-management-B2eSsCo5.js",
+      "observed_date": "2026-12-26",
+      "bytes": 2244,
+      "sha256": "1c4f95559f67636d536ee62227d38f6a913bd857b7c8284dbcff4da61243b928"
+    },
+    {
       "file": "index-DyT3x4Zh.js",
       "url": "https://h5-app.alphaess.com/assets/index-DyT3x4Zh.js",
       "bytes": 173405,

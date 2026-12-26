@@ -24,6 +24,7 @@ dokumentiert. Dort ist auch die Kennung der Wallbox-Umbenennen-Aufrufkette gekl�
 | Neustart im neuen Fehlerdialog | `RealTimeFailureBloc._onReconnectDevice` (`0x2409ee4`) ruft `SettingsApi.submitEvent` (`0x23ebc44`) auf: `POST /internal/v1/ess/{sysSn}/events`, `type: RESTART`. Das Ziel ist der ESS-Pfad. | Kein Wallbox-Reset-Button. Ein Neustart des Wechselrichters darf nicht als Wallbox-Reset angeboten werden. |
 | Älterer Neustart und Entsperrung | `FunctionApi.rebootSystem` (`0x225879c`) verwendet `/iterate/backflow/reboot` mit `sysSn`; `_restartOrUnlock` ruft alternativ `unlockSystem` auf. `clearSystemLockOld` (`0x2245d8c`) verwendet `/iterate/sysSet/clearSystemLock` mit `id`. | Nur dokumentiert. Gerätebereich, Berechtigung und tatsächliche Wirkung sind nicht für unsere Wallboxen belegt. |
 | Weitere Neustartziele | `CommandBloc._onSubmit` verwendet `RestartInverter`, `RestartEMS`, `RestartBattery`; `FunctionApi.sendCommandOld` (`0x21fbffc`) verwendet `/stable/remoteControl/addRemoteControl` mit `sysSn` und `remoteControlCode`. | Keine automatischen Wiederherstellungsversuche über diese Befehle. Es sind Anlagenbefehle. |
+| Nachgeladene Befehlsverwaltung | `command-management-B2eSsCo5.js` verwendet `POST /support-hub/remote-controls`, ebenfalls mit `sysSn` und `remoteControlCode`. Die Oberfläche wählt ausschließlich `RestartInverter`, `RestartEMS` oder `RestartBattery`. | Zusätzlicher belegter Befehlsweg, aber kein belegter Wallbox-Neustart. Kein Soft-/Hard-Parameter in dieser Aufrufkette. |
 | Wallbox aus der Zuordnung lösen | `EvChargerApi.unBindCharger` (`0x1fa2520`): `PUT /internal/v1/ev-charger/{Kennung}/un-bind`. | Nicht als Reset verwenden und nicht aufrufen. Entbinden ist keine nachgewiesene Reparatur oder Rücksetzung. |
 | WLAN-Passwort zurücksetzen | `WifiConnect.resetDefaultPassword` führt in die WLAN-/Bluetooth-Einrichtung. | Kein Beleg für einen Wallbox-Werksreset über die Portal-API. |
 | Gerätename im Portal ändern | `SiteApi.updateSiteDeviceBasicInfo` (`0x1fa0ce4`): `PUT /internal/v1/device/{Kennung}/basic-info`, JSON `nickName` und `platform`; Aufruf durch `DeviceManagerBloc._onRenameDevice` (`0x1f9f93c`). Die nachgeladene Wallbox-Seite belegt ergänzend die Wallbox-SN als Kennung. | Geräteinventar und Namensfelder werden bereinigt in der Diagnose erfasst. Noch keine neue Schreibfunktion: Der reale Schreib-/Rücklesetest für G1T/G2T steht aus. Bestehende HA-Namen und Entity-IDs werden nicht geändert. |
@@ -83,6 +84,47 @@ Der ergänzte [Test T14](LIVE_CHARGE_TEST_PLAN.md#t14--start-nach-ruhephase-ohne
 vergleicht einen einzelnen Start nach einer Ruhephase ohne externen Impuls mit
 dem vorhandenen, erprobten Wakeup. Kein Neustart, keine Kabeländerung und kein
 experimenteller API-Befehl werden dafür ausgeführt.
+
+### Gezielte Suche nach Soft-/Hard-Neustart über die App-API
+
+Die Untersuchung wurde ausdrücklich auf funktionale Entsprechungen eines
+Wallbox-Neustarts erweitert, nicht auf den Wortlaut „Wakeup“ beschränkt.
+Geprüft wurden native Neustartaufrufe und ihre Aufrufer, die Wallbox-APIs,
+allgemeine Geräte-/Anlagen-APIs sowie elf weitere im H5-Einstieg referenzierte
+Befehls- und Einstellungsdateien. Der zusätzliche Befehlsweg
+`/support-hub/remote-controls` ist oben mit seinen tatsächlich ausgewählten
+Steuercodes dokumentiert; Quelle und SHA-256 stehen in `H5_SOURCES.json`.
+
+Die drei Beleggrenzen bleiben wichtig:
+
+1. `SettingsApi.submitEvent` baut den Pfad ausdrücklich mit `/ess/` und sendet
+   `type: RESTART`. Ein allgemeiner Name wie „Gerät neu starten“ in der
+   Oberfläche macht daraus keinen Wallbox-Aufruf.
+2. Beide Varianten der Befehlsverwaltung wählen im untersuchten Code nur
+   Wechselrichter-, EMS- und Batterieneustarts. Ein frei übergebenes Feld
+   `remoteControlCode` ist kein Nachweis weiterer akzeptierter Befehle.
+   Wallbox-SNs oder erfundene Reset-Codes werden dort nicht eingesetzt.
+3. Die beiden aufgenommenen Dateien `PCAPdroid_25_Dez._08_41_09.csv` und
+   `PCAPdroid_25_Dez._21_50_15.csv` enthalten Transport-/Verbindungsmetadaten,
+   aber weder HTTP-Methoden und URL-Pfade noch JSON-Anfragen/-Antworten.
+   Darin lässt sich kein beim Bedienen der App gesendeter Reset-Payload
+   rekonstruieren. Dafür wäre ein regulär verfügbarer HTTP-/App-Debugexport
+   mit den tatsächlichen Anfrage- und Antwortinhalten erforderlich.
+
+Auch `/internal/v1/sites/{siteId}/charge-control` wurde als mögliche Spur
+verfolgt. Seine nativen Aufrufer `_forceChargeDischarge` und
+`_stopForceChargeDischarge` gehören zur Anlagen-Lade-/Entladesteuerung;
+der Pfad ist kein belegter Wallbox-Reset. Treffer wie `canReset` beziehen
+sich in der nachverfolgten Zustandsklasse auf das Zurücksetzen des
+Kontopassworts und liefern ebenfalls keine Gerätefunktion.
+
+Das [OCPP-1.6-Reset-Schema](https://github.com/mobilityhouse/ocpp/blob/master/ocpp/v16/schemas/Reset.json)
+unterscheidet `Hard` und `Soft`. Weder diese Bezeichnungen noch die Existenz
+eines OCPP-Resets beweisen gleichnamige Portalbefehle. Im untersuchten App-
+Stand ist weiterhin kein eindeutig zugeordnetes Soft-/Hard-Reset- oder
+CP-Unterbrechungskommando der G1T/G2T über die Portal-API belegt. Das ist
+keine Aussage, dass ein interner Hersteller-Service einen solchen Befehl
+grundsätzlich nicht besitzen kann.
 
 ## G1T-Sitzungsenergie: interessante Spur, noch kein neuer Sensor
 
