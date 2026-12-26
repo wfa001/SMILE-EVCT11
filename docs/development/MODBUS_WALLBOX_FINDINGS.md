@@ -5,17 +5,32 @@ der AlphaESS-App, ihren nachgeladenen Seiten, Herstellerunterlagen und
 veröffentlichten Implementierungen. Es wurden keine Geräte im Heimnetz
 abgefragt und keine Modbus-Schreibbefehle ausgeführt.
 
+## Verbindliche Zielsetzung: TCP bei bestehender ESS-Verbindung
+
+Gesucht ist ausschließlich eine lokale **Modbus-TCP-Steuerung**, bei der die
+direkte Verbindung zwischen Wechselrichter und Wallbox sowie die vorhandene
+AlphaESS-Regelung bestehen bleiben. Vorrang hat ein Zugriff über den
+Modbus-TCP-Anschluss des Wechselrichters. Ein nativer TCP-Dienst der Wallbox
+wäre nur geeignet, wenn sein unterstützter Parallelbetrieb mit der
+ESS-Anbindung und die Zuständigkeit für Steuerbefehle nachgewiesen sind.
+
+Eine Übernahme des RS485-Busses als neuer Master oder ein Abtrennen des
+Wechselrichters ist kein Lösungsweg für dieses Vorhaben. Das unten untersuchte
+G1T-RTU-Projekt bleibt als technischer Quellenvergleich dokumentiert; es ist
+keine vorgeschlagene Betriebsart der Bridge. Auch transparentes RTU über einen
+Netzwerkadapter erfüllt die Zielsetzung nicht.
+
 ## Ergebnis und Beleggrenzen
 
 | Zugriffsweg | Tatsächlich gefunden | Noch offen |
 | --- | --- | --- |
-| G1T direkt über RS485 | Fremdprojekt mit ausführbarem Modbus-RTU-/MQTT-Steuercode und evcc-Konfiguration für `SMILE-EVCT11`. | Kein eigener Hardwaretest; dreiphasige Sollstromzuordnung und mehrere Register sind beim Autor ungeklärt. |
-| Netzwerkzugang zur G1T | Transparenter RS485-Netzwerkadapter; die Nutzdaten bleiben RTU-Telegramme mit CRC. | Kein Nachweis eines nativen Modbus-TCP-Servers in der Wallbox. |
+| G1T direkt über RS485 | Fremdprojekt mit ausführbarem Modbus-RTU-/MQTT-Steuercode und evcc-Konfiguration für `SMILE-EVCT11`. | Ersetzt den ESS-Bus-Master und scheidet deshalb als Zielweg aus. Zusätzlich fehlen eigener Hardwaretest, dreiphasige Sollstromzuordnung und mehrere Registerbedeutungen. |
+| Netzwerkzugang zur G1T | Transparenter RS485-Netzwerkadapter; die Nutzdaten bleiben RTU-Telegramme mit CRC. | Kein nativer Modbus-TCP-Nachweis und kein geeigneter Ersatzweg bei bestehender ESS-Steuerung. |
 | EVC-Register `0x3110–0x312B` | Öffentlich geteilte Tabellenkopie mit passenden Wallbox-Einstellungen und drei Zeitfenstern. | Vollständiges Ursprungsdokument, Geräte-/Firmwarezuordnung und erfolgreiche Antworten fehlen. Das ist eine gezielte Prüfspur, keine bestätigte G2T-Schnittstelle. |
 | Modbus TCP des Wechselrichters | Dokumentierte Schnittstelle für ESS-/Speicherfunktionen. | Eine Weiterleitung der EVC-Einstellungen an unsere Wallboxen ist damit nicht bewiesen. |
 | Native App und H5 | G1T-Hilfe nennt alternativen Modbus-Betrieb; weitere Modbus-Einstellungen betreffen ESS-/WLAN-/Industriefunktionen. | Kein bis zu Host, Port und Wallbox-Registern nachverfolgter lokaler TCP-Steuerweg. |
 
-## 1. Konkrete G1T-Implementierung
+## 1. G1T-RTU-Fremdprojekt als Quellenvergleich
 
 Quelle: [slymorian/alphaess-smile-b3-evct11-evcc](https://github.com/slymorian/alphaess-smile-b3-evct11-evcc),
 geprüfter Commit `29b7331d7ba5fd5aa733690ed7054d01a491aa32`.
@@ -65,8 +80,9 @@ Auch die Rückmeldungen benötigen vor einer Übernahme weitere Arbeit:
 
 Das enthaltene `rs485_capture.py` liest nur vom seriellen Anschluss und schreibt
 lokale Mitschnittdateien. Es enthält keinen aktiven seriellen Schreibaufruf.
-Damit ist ein fachgerecht angeschlossener, nur empfangender Busmitschnitt eine
-konkrete Untersuchungsmethode für die G2T, ohne einen zweiten Master einzusetzen.
+Ein nur empfangender Busmitschnitt könnte das vorhandene Protokoll erklären.
+Er belegt jedoch keinen TCP-Zugriff und ist kein Ersatzweg für das hier
+festgelegte Betriebsziel.
 
 ## 2. Neue Prüfspur: EVC-Konfiguration `0x3110–0x312B`
 
@@ -141,15 +157,18 @@ von `0x3112`, `0x3115` oder `0x3116` auf unserem ESS ableiten.
    ändern und dieselben Register erneut lesen. Null, fehlende Antwort und
    Modbus-Ausnahme getrennt behandeln. Ein erfolgreicher Lesezugriff allein
    beweist weder einen wirksamen Schreibzugriff noch die physische Ausführung.
-3. **Bei fehlender TCP-Zuordnung G2T-Bus passiv mitschneiden:** Zunächst ohne
-   Fahrzeug Einstellungen vergleichen; anschließend bei einer beaufsichtigten
-   Ladung Einstecken, Start, Sollstromänderung und Stopp zeitlich markieren.
-   Phasenwechsel erst nach geklärter Geräte-/Befehlszuordnung untersuchen.
-   Auf dem bestehenden Bus keinen zweiten aktiven Master einsetzen.
+3. **Alternativen TCP-Dienst nur mit Koexistenznachweis verfolgen:** Ein
+   belegter nativer Wallbox-TCP-Dienst müsste mit der unveränderten
+   ESS-Verbindung zusammenarbeiten. Benötigt werden Host-/Portbezug,
+   Registerplan, Geräte-/Firmwarezuordnung und Regeln für konkurrierende
+   Steuerbefehle. Ohne diese Belege bleibt die TCP-Steuerung offen; kein
+   automatischer Wechsel auf einen anderen RS485-Master.
 4. **Erst danach Steuerung entwickeln:** Registerbedeutung, Geräteauswahl,
    zulässige Grenzen, Rücklesen, Messwertalter und Verhalten bei Ausfall
-   müssen belegt sein. Eine passende Portalantwort bleibt von tatsächlicher
-   Ladeausführung getrennt.
+   müssen belegt sein. Zusätzlich müssen ESS-Regelung, Vorrang bei
+   konkurrierenden Einstellungen und Rückkehr zur normalen Regelung bei
+   Ausfall geprüft werden. Eine passende Portalantwort bleibt von
+   tatsächlicher Ladeausführung getrennt.
 
 Die Cloud-Diagnose-ZIP enthält keine RS485-Rohtelegramme. Ein solcher
 Busmitschnitt muss separat gewonnen werden. Identifikationsblöcke können
