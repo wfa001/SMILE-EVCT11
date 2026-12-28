@@ -25,7 +25,7 @@ def load_helpers():
     names = {
         "_present_fields", "_bool_capability", "_period_schema",
         "_polling_diagnostics", "_device_timestamp_age", "_report_diagnostics",
-        "_session_energy_diagnostics",
+        "_session_energy_diagnostics", "_inverter_fault_summary",
         "_diagnostic_field_names", "async_get_config_entry_diagnostics",
     }
     subset = ast.Module(

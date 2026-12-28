@@ -184,6 +184,18 @@ def _report_diagnostics(items, today) -> dict:
             "today_valid_energy_count": len(values)}
 
 
+def _inverter_fault_summary(coordinator):
+    """Standard diagnostics expose availability/counts, never raw fault text."""
+    observer = getattr(coordinator, 'portal_observer', None)
+    if observer is None:
+        return {'observed': False, 'fresh': False, 'reported_count': None}
+    context = observer.inverter_context(getattr(coordinator.api, '_wallbox_serial', None),
+                                        getattr(coordinator.api, '_system_serial', None))
+    count = context.get('count')
+    return {'observed': bool(context.get('observed_at')), 'fresh': context.get('fresh') is True,
+            'reported_count': min(count, 100000) if type(count) is int and count >= 0 else None}
+
+
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant, entry: ConfigEntry, *, include_archive_link: bool = True, _coordinator=None
 ) -> dict[str, Any]:
@@ -215,6 +227,7 @@ async def async_get_config_entry_diagnostics(
         },
         "portal_profile": generation if generation in ("g1T", "g2T") else "unknown",
         "health_summary": health,
+        "inverter_fault_context": _inverter_fault_summary(coordinator),
         "settings_transfer_status": public_write_feedback(coordinator.api),
         "integration": {
             "configuration_interval_seconds": int(coordinator.update_interval.total_seconds())

@@ -57,7 +57,7 @@ _PSEUDONYM = re.compile(r"id-[0-9a-f]{16}")
 _PRIVATE_CONTEXT = re.compile(
     r"^(?:name|nickname|devicename|chargingpilename|sitename|systemname|realname|fullname"
     r"|ownername|installername|phone|mobile|(?:user|device|site)?(?:city|province|district|street|address.*)"
-    r"|detailAddress|sysSn|chargingpileSn|serialNumber)$", re.I)
+    r"|detailAddress|installAddress|sysSn|chargingpileSn|serialNumber)$", re.I)
 _PUBLIC_MODEL_NAME = re.compile(r"^SMILE-[A-Za-z0-9][A-Za-z0-9/_-]*$")
 _PRIVATE_TEXT = re.compile(
     r"(?i)\b(?:bearer|basic)\s+[\w.+/=\-]+|\b[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}\b"

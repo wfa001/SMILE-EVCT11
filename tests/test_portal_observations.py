@@ -257,6 +257,107 @@ class SamplingTests(unittest.IsolatedAsyncioTestCase):
         await self.observer.async_sample()
         self.assertEqual(sum(call.args[0].endswith('/fault') for call in self.api._async_get.call_args_list), 3)
 
+    async def test_six_brief_faults_all_get_details_even_after_the_list_is_empty(self):
+        self.faults = [{'sysSn': 'INV-A', 'errorCode': str(100000 + n), 'ts': '2026-12-28 16:06:00'}
+                       for n in range(6)]
+        await self.observer.async_sample()
+        self.faults = []
+        self.now += 300
+        await self.observer.async_sample()
+        [site] = self.observer.snapshot()['optional_reads']['sites']
+        self.assertEqual(site['faults'], [])
+        self.assertEqual(len(site['fault_history']), 6)
+        self.assertTrue(all(event['detail']['result'] == 'received' for event in site['fault_history']))
+        calls = [call for call in self.api._async_get.call_args_list if call.args[0].endswith('/fault')]
+        self.assertEqual({call.kwargs['params']['errorCode'] for call in calls},
+                         {str(100000 + n) for n in range(6)})
+        self.assertEqual(len(calls), 6)
+        self.now += 300
+        await self.observer.async_sample()
+        self.assertEqual(sum(call.args[0].endswith('/fault') for call in self.api._async_get.call_args_list), 6)
+
+    async def test_failed_details_rotate_instead_of_starving_the_rest(self):
+        self.faults = [{'sysSn': 'INV-A', 'errorCode': str(n)} for n in range(6)]
+        async def broken(path, **kwargs):
+            if path.endswith('/fault'):
+                raise PortalConnectionError(503)
+            return await self.reply(path, **kwargs)
+        self.api._async_get.side_effect = broken
+        for _ in range(2):
+            await self.observer.async_sample()
+            self.now += 300
+        codes = [call.kwargs['params']['errorCode'] for call in self.api._async_get.call_args_list
+                 if call.args[0].endswith('/fault')]
+        self.assertEqual(len(codes), 6)
+        self.assertEqual(set(codes), {str(n) for n in range(6)})
+
+    async def test_detail_budget_is_fair_across_sites(self):
+        self.observer.bindings = lambda: {'BOX-A': 'INV-A', 'BOX-B': 'INV-B'}
+        async def reply(path, **kwargs):
+            if path.endswith('/sites'):
+                return [{'id': 'site-A'}, {'id': 'site-B'}]
+            if path.endswith('/devices'):
+                return inventory('INV-B', ('BOX-B',)) if 'site-B' in path else inventory()
+            if path.endswith('/faults'):
+                sn = 'INV-B' if 'site-B' in path else 'INV-A'
+                return [{'sysSn': sn, 'errorCode': str(n)} for n in range(4)]
+            if path.endswith('/fault'):
+                raise PortalConnectionError(503)
+            return {}
+        self.api._async_get.side_effect = reply
+        for _ in range(3):
+            await self.observer.async_sample()
+            self.now += 300
+        calls = [call for call in self.api._async_get.call_args_list if call.args[0].endswith('/fault')]
+        self.assertEqual(len(calls), 9)
+        self.assertEqual(len({(call.args[0], call.kwargs['params']['errorCode']) for call in calls}), 8)
+
+    async def test_history_is_bounded_and_expires_and_new_occurrences_are_separate(self):
+        self.faults = [{'sysSn': 'INV-A', 'errorCode': '100000', 'ts': str(n)} for n in range(40)]
+        await self.observer.async_sample()
+        self.assertEqual(len(self.observer.snapshot()['optional_reads']['sites'][0]['fault_history']), 32)
+        self.faults = []
+        self.now += 86401
+        await self.observer.async_sample()
+        [site] = self.observer.snapshot()['optional_reads']['sites']
+        self.assertEqual(site['fault_history'], [])
+
+    async def test_malformed_list_cannot_clear_history_or_report_all_clear(self):
+        await self.observer.async_sample()
+        self.faults = [None]
+        self.now += 300
+        await self.observer.async_sample()
+        [site] = self.observer.snapshot()['optional_reads']['sites']
+        self.assertEqual(site['faults_result'], 'unexpected_schema')
+        self.assertEqual(len(site['fault_history']), 2)  # unrelated device excluded
+
+    async def test_partial_timeout_keeps_received_list_and_interrupts_pending_detail(self):
+        async def blocked(path, **kwargs):
+            if path.endswith('/fault'):
+                await asyncio.Event().wait()
+            return await self.reply(path, **kwargs)
+        self.api._async_get.side_effect = blocked
+        original_timeout = asyncio.timeout
+        with patch.object(asyncio, 'timeout', side_effect=lambda seconds: original_timeout(0.01)):
+            await self.observer.async_sample()
+        [site] = self.observer.snapshot()['optional_reads']['sites']
+        self.assertEqual(site['faults'], self.faults)
+        self.assertEqual(len(site['fault_history']), 2)
+        self.assertEqual(site['fault_details'][0]['result'], 'interrupted')
+        self.assertEqual(self.observer.snapshot()['optional_reads']['result'], 'request_failed')
+
+    async def test_success_and_failure_notify_entities_and_changed_binding_is_not_fresh(self):
+        notify = Mock()
+        self.observer._on_change = notify
+        await self.observer.async_sample()
+        self.assertTrue(self.observer.inverter_context('BOX-A', 'INV-A')['fresh'])
+        self.observer.bindings = lambda: {}
+        self.assertFalse(self.observer.inverter_context('BOX-A', 'INV-A')['fresh'])
+        self.now += 300
+        self.api._async_get.side_effect = PortalConnectionError(503)
+        await self.observer.async_sample()
+        self.assertEqual(notify.call_count, 2)
+
     async def test_no_concurrent_sampler_and_inflight_reads_cancel_on_unload(self):
         entered = asyncio.Event()
         async def blocked(*args, **kwargs):
@@ -321,6 +422,23 @@ class ObservationPrivacyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(observations['sample']['futureMetric'], payload['futureMetric'])
             self.assertEqual(json.loads(archive.read('diagnose.json'))['portal_observations'],
                              {'file': 'portal-beobachtungen.json', 'revision': 1})
+
+    async def test_retained_fault_history_and_later_details_use_the_same_archive_sanitizer(self):
+        history = self.history()
+        fault = {'sysSn': 'PRIVATE-INVERTER', 'deviceName': 'Private Device',
+                 'installAddress': 'Private Street 42', 'installerId': 987654,
+                 'errorCode': '200018', 'errorTitle': 'Comm failure',
+                 'errorContent': 'Private Device at Private Street 42', 'futureFaultMetric': [0, None]}
+        summary = {'portal_observations': {'revision': 3, 'optional_reads': {'sites': [{
+            'faults': [], 'fault_history': [{'fault': fault, 'detail': {'response': fault}}]}]}}}
+        with await history.async_export(summary, {}) as output, ZipFile(output) as archive:
+            raw = b'\n'.join(archive.read(name) for name in archive.namelist())
+            for private in (b'PRIVATE-INVERTER', b'Private Device', b'Private Street', b'987654'):
+                self.assertNotIn(private, raw)
+            observations = json.loads(archive.read('portal-beobachtungen.json'))
+            event = observations['optional_reads']['sites'][0]['fault_history'][0]
+            self.assertEqual(event['fault']['errorCode'], '200018')
+            self.assertEqual(event['detail']['response']['futureFaultMetric'], [0, None])
 
     async def test_legacy_rows_are_scrubbed_and_model_names_remain_usable(self):
         history = self.history()
