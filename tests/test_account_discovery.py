@@ -6,6 +6,7 @@ import asyncio
 import copy
 from pathlib import Path
 import runpy
+from bridge_pure_modules import load_pure_module
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock
@@ -271,7 +272,7 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
               'DOMAIN': 'bridge', 'PLATFORMS': [], 'EVENT_HOMEASSISTANT_STOP': 'stop',
               'async_track_time_interval': track, '_cleanup_old_entities': Mock(),
               'async_call_later': lambda *args: lambda: None,
-              **{name: value for name, value in runpy.run_path(str(ROOT / 'portal_observations.py')).items()
+              **{name: value for name, value in load_pure_module('portal_observations').items()
                  if name in {'PortalObservations', 'SAMPLE_INTERVAL_SECONDS'}},
               'persistent_notification': SimpleNamespace(async_create=Mock(), async_dismiss=Mock()),
               '_LOGGER': logging.getLogger('test-account'), 'async_setup_dashboard': AsyncMock()}

@@ -7,6 +7,8 @@ from datetime import datetime, timedelta, timezone
 import re
 import time
 
+from .device_fault_codes import describe_site_fault, device_code_candidate, SITE_FAULT_SOURCE
+
 SAMPLE_INTERVAL_SECONDS = 300
 _MAX_SITES = 4
 _MAX_DETAILS = 3
@@ -56,6 +58,10 @@ def wallbox_observation(wallbox, system, selected_status, *, status_source=None)
             for source, document in (("system", system), ("selected_status", selected_status))
         },
         "selected_status_source": status_source,
+        "live_fault_catalog_candidate": (
+            {"field": "wallbox_status.faultCode", "candidate": candidate}
+            if status_source == "real_status" and isinstance(selected_status, dict)
+            and (candidate := device_code_candidate(selected_status.get("faultCode"))) else None),
         "interpretation": "reported_fields_only_not_control_permission",
     }
 
@@ -70,26 +76,13 @@ def _fault_key(fault):
             str(fault.get("ts", "")), str(fault.get("createDatetime", "")))
 
 
-# These code/title pairs were received together from a SMILE-S6-HV portal.
-# No numeric table from another inverter or wallbox model is assumed here.
-_CONFIRMED_FAULTS = {
-    ("100000", "Grid_OVP"): "Netzspannung zu hoch",
-    ("100001", "Grid_UVP"): "Netzspannung zu niedrig",
-    ("100002", "Grid_OFP"): "Netzfrequenz zu hoch",
-    ("100003", "Grid_UFP"): "Netzfrequenz zu niedrig",
-    ("100004", "Phase_locked_fault"): "Störung der Netzsynchronisation",
-    ("200018", "Comm failure"): "Kommunikationsfehler; betroffene Verbindung nicht angegeben",
-}
-
-
-def _public_fault(fault, model):
+def _public_fault(fault):
     """A small presentation projection; no address, serial or arbitrary details."""
     code = str(fault.get("errorCode", ""))[:64]
     title = fault.get("errorTitle")
     title = title[:160] if isinstance(title, str) else None
-    meaning = _CONFIRMED_FAULTS.get((code, title)) if model == "SMILE-S6-HV" else None
-    return {"code": code, "title": title, "meaning": meaning,
-            "mapping": "confirmed_code_title_model" if meaning else "portal_original",
+    return {"code": code, "title": title,
+            **describe_site_fault(fault.get("errorCode"), title, source=SITE_FAULT_SOURCE),
             "reported_at_raw": fault["ts"][:64] if isinstance(fault.get("ts"), str) else None}
 
 
@@ -105,12 +98,10 @@ def inverter_fault_context(sample, wallbox_sn, inverter_sn, *, enabled=True, sto
              and any(_serial(inv.get("sn")) == _serial(inverter_sn) for inv in row.get("inverters", []))]
     if len(sites) == 1:
         site = sites[0]
-        model = next((inv.get("model") for inv in site.get("devices", {}).get("ess", [])
-                      if _serial(inv.get("sysSn")) == _serial(inverter_sn)), None)
         result["observed_at"] = site.get("faults_observed_at")
         for event in site.get("fault_history", []):
             if _serial(event["fault"].get("sysSn")) == _serial(inverter_sn):
-                result["recent"].append({**_public_fault(event["fault"], model),
+                result["recent"].append({**_public_fault(event["fault"]),
                     "first_observed_at": event["first_observed_at"],
                     "last_observed_at": event["last_observed_at"]})
         try:
@@ -124,7 +115,7 @@ def inverter_fault_context(sample, wallbox_sn, inverter_sn, *, enabled=True, sto
         if result["fresh"]:
             faults = [fault for fault in site.get("faults", [])
                       if _serial(fault.get("sysSn")) == _serial(inverter_sn)]
-            result["current"] = [_public_fault(fault, model) for fault in faults[:_MAX_DISPLAY_FAULTS]]
+            result["current"] = [_public_fault(fault) for fault in faults[:_MAX_DISPLAY_FAULTS]]
             result["count"] = len(faults)
             result["summary"] = (f"{result['count']} Wechselrichtermeldung(en) im Portal"
                                  if result["count"] else "Keine Meldung in letzter Portalabfrage")
@@ -190,7 +181,7 @@ class PortalObservations:
             self._running.cancel()
 
     def snapshot(self):
-        return copy.deepcopy({"revision": 3, "sampling_interval_seconds": SAMPLE_INTERVAL_SECONDS,
+        return copy.deepcopy({"revision": 4, "sampling_interval_seconds": SAMPLE_INTERVAL_SECONDS,
                               "optional_reads": self._sample, "wallboxes": self._wallboxes,
                               "legacy_app_sources": "not_probed_session_not_verified",
                               "firmware_sources": "generic_service_found_wallbox_target_not_verified_not_probed",
@@ -335,7 +326,9 @@ class PortalObservations:
                 key = _fault_key(fault)
                 event = events.setdefault(key, {"first_observed_at": observed_at})
                 event.update(fault=copy.deepcopy(fault), last_observed_at=observed_at,
-                             last_seen_monotonic=self._clock())
+                             last_seen_monotonic=self._clock(),
+                             code_interpretation=describe_site_fault(
+                                 fault["errorCode"], fault.get("errorTitle"), source=SITE_FAULT_SOURCE))
             row["fault_history"] = sorted(events.values(),
                 key=lambda event: (event["last_observed_at"], event["first_observed_at"]),
                 reverse=True)[:_MAX_FAULT_HISTORY]

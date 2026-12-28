@@ -1,0 +1,175 @@
+{
+  "format": 1,
+  "app_version": "7.4.6",
+  "apk_sha256": "754a75cd3c943f3dd2cc20e6cdf91ed64795f46c060b61a72244070944cd5eb4",
+  "function": "DeviceHelper.getErrorNameBy",
+  "function_address": "0x20291f8",
+  "analysis_date": "2026-12-25",
+  "blutter_commit": "4a60ac648bf448c5a7596437243bcd0b9376fdf0",
+  "dart_version": "3.10.0",
+  "evidence_archive_sha256": "339773e58ef6979957200b0d1fa8bfe6fcdd7cbb371498a3478c972e79719bb7",
+  "function_excerpt_sha256": "66a2d5ecfdf23f3154fa8e287c0bbd4b8cbb39dba163f3ccbe5b76351858fdc1",
+  "scope": "Static setup/error-display names. No mapping to the Bridge live faultCode field or G1T/G2T firmware has been verified. All API and device code namespaces must be kept separate.",
+  "device_codes": [
+    {
+      "code": 4,
+      "name": "Inverter Lost"
+    },
+    {
+      "code": 5,
+      "name": "Grid Meter Lost"
+    },
+    {
+      "code": 6,
+      "name": "PV Meter Lost"
+    },
+    {
+      "code": 7,
+      "name": "BMS Lost"
+    },
+    {
+      "code": 39,
+      "name": "EVChargerLost"
+    },
+    {
+      "code": 60002,
+      "name": "Circuit_Breaker_Open"
+    },
+    {
+      "code": 60003,
+      "name": "Dial_switching_mode_Inconsistence"
+    },
+    {
+      "code": 60004,
+      "name": "Slave_Battery_Communication_Lost"
+    },
+    {
+      "code": 60006,
+      "name": "Master_Battery_Communication_Lost"
+    },
+    {
+      "code": 60008,
+      "name": "Multi_Master_error"
+    },
+    {
+      "code": 100000,
+      "name": "Grid_OVP"
+    },
+    {
+      "code": 100001,
+      "name": "Grid_UVP"
+    },
+    {
+      "code": 100002,
+      "name": "Grid_OFP"
+    },
+    {
+      "code": 100003,
+      "name": "Grid_UFP"
+    },
+    {
+      "code": 100005,
+      "name": "BUS_OVP1"
+    },
+    {
+      "code": 100007,
+      "name": "Insulation_fault"
+    },
+    {
+      "code": 100008,
+      "name": "GFCI_fault"
+    },
+    {
+      "code": 100010,
+      "name": "Grid_relay_fault"
+    },
+    {
+      "code": 100011,
+      "name": "Over_Temperature"
+    },
+    {
+      "code": 100012,
+      "name": "PV_Reverse"
+    },
+    {
+      "code": 100013,
+      "name": "BAT_Reverse"
+    },
+    {
+      "code": 100017,
+      "name": "MPPT1_OVP"
+    },
+    {
+      "code": 100021,
+      "name": "MPPT2_OVP"
+    },
+    {
+      "code": 100025,
+      "name": "BAT_OVP"
+    },
+    {
+      "code": 100026,
+      "name": "BAT_UVP"
+    },
+    {
+      "code": 100027,
+      "name": "Battery_lose"
+    },
+    {
+      "code": 100042,
+      "name": "Output_short"
+    },
+    {
+      "code": 100043,
+      "name": "Output_overload"
+    },
+    {
+      "code": 100052,
+      "name": "Backup_ovp"
+    },
+    {
+      "code": 100211,
+      "name": "Para_CAN"
+    },
+    {
+      "code": 100213,
+      "name": "Para_SW_Diff"
+    },
+    {
+      "code": 100214,
+      "name": "Para_Module_Fault"
+    },
+    {
+      "code": 100216,
+      "name": "Para_Multi_Master"
+    },
+    {
+      "code": 200000,
+      "name": "Relay OTP"
+    },
+    {
+      "code": 200001,
+      "name": "Output overload"
+    },
+    {
+      "code": 200010,
+      "name": "AC leakage current"
+    },
+    {
+      "code": 200011,
+      "name": "Input terminal OTP"
+    },
+    {
+      "code": 200014,
+      "name": "Relay abnormal"
+    },
+    {
+      "code": 200015,
+      "name": "Ground fault"
+    },
+    {
+      "code": 200016,
+      "name": "Reverse phase"
+    }
+  ]
+}
