@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+- Eigene Wechselrichter-Diagnose je Wallbox mit letzter Portalabfrage, unveränderten Codes und getrennt gekennzeichneten früheren Meldungen; Wallbox-Status bleibt unabhängig. Sechs am SMILE-S6-HV bestätigte Code-/Titelpaare erhalten eine kurze Erläuterung.
+- Erweiterte Diagnose bewahrt bis zu 32 Fehlerereignisse je eindeutig zugeordneter Anlage für bis zu 24 Stunden im laufenden Aufzeichnungsabschnitt. Leere Listen, fehlgeschlagene Abfragen und veraltete Beobachtungen werden getrennt behandelt.
+- Fehlerdetails werden mit weiterhin höchstens drei GETs je Fünf-Minuten-Abfrage fair verteilt; auch kurzzeitig sichtbare Meldungen bleiben vorgemerkt. Spätere Detailantworten gelten als eigene Beobachtung.
+- Datenschutz: Eine im Feld `installAddress` empfangene Adresse wird auch aus begleitenden Fehlertexten entfernt bzw. pseudonymisiert, einschließlich gespeicherter Fehlerhistorie.
+
 - G2T: „Aktuelle Ladung“ nutzt den schnellen API-Zähler `sessionChargingAmount`, wenn geliefert, und folgt dessen Nullwert nach Stopp. Bestehende Entitätskennung bleibt erhalten; ältere Antworten nutzen weiterhin den verzögerten Sitzungswert.
 - G2T: „Letzte Ladung“ erhält den letzten positiven schnellen Wert beim Stopp und schützt ihn vor niedrigeren verzögerten Zwischenständen; Wiederherstellung und spätere Abschlusswerte berücksichtigt.
 - Diagnose nennt die ausgewählte Sitzungsquelle und unterscheidet fehlende, ungültige und Nullwerte; G1T erhält weiterhin keine Sitzungsentitäten.

@@ -220,9 +220,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await async_setup_dashboard(hass, entry, root)
         except Exception:
             _LOGGER.exception("Managed dashboard unavailable; wallbox integration remains active")
+        def observations_changed():
+            for co in boxes.values():
+                co.async_update_listeners()
+
         observer = PortalObservations(parent, lambda: {
             sn: co.api._system_serial for sn, co in boxes.items() if not co.api._binding_missing},
-            today=lambda: dt_util.now().date())
+            today=lambda: dt_util.now().date(), on_change=observations_changed)
         for co in boxes.values():
             co.portal_observer = observer
             if co.last_update_success:

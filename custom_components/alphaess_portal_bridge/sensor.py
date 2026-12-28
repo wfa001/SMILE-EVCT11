@@ -71,6 +71,7 @@ async def async_setup_entry(
             AlphaESSBridgeConnectionSensor(coordinator, entry),
             AlphaESSChargeCommandSensor(coordinator, entry),
             AlphaESSWallboxDiagnosisSensor(coordinator, entry),
+            AlphaESSInverterDiagnosisSensor(coordinator, entry),
             AlphaESSWallboxPowerSensor(coordinator, entry),
             AlphaESSYesNoSensor(coordinator, entry, "Fahrzeug angeschlossen", "vehicle_connected"),
             AlphaESSYesNoSensor(coordinator, entry, "Ladestecker verriegelt", "gun_locked"),
@@ -196,6 +197,45 @@ class AlphaESSWallboxDiagnosisSensor(AlphaESSWallboxEntity, SensorEntity):
                 'Fehlercode (Portal)': result['raw_code'],
                 'Fehlerhinweis': result['fault_explanation'],
                 'Code-Zuordnung': 'Hersteller-Fehlername' if result['recognized_name'] else 'Nicht bestätigt'}
+
+
+class AlphaESSInverterDiagnosisSensor(AlphaESSWallboxEntity, SensorEntity):
+    """Fault context of the associated inverter, separate from wallbox health."""
+
+    _attr_name = 'Wechselrichter-Diagnose'
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = 'mdi:solar-power-variant-outline'
+
+    def __init__(self, coordinator, entry):
+        super().__init__(coordinator, entry, 'inverter_diagnosis')
+
+    @property
+    def available(self):
+        return True
+
+    @property
+    def _context(self):
+        observer = getattr(self.coordinator, 'portal_observer', None)
+        if observer is None:
+            return {'summary': 'Noch nicht abgefragt', 'fresh': False, 'count': None,
+                    'current': [], 'recent': [], 'observed_at': None,
+                    'note': 'Fehlerkontext des zugeordneten Wechselrichters.'}
+        return observer.inverter_context(self.coordinator.api._wallbox_serial,
+                                         self.coordinator.api._system_serial)
+
+    @property
+    def native_value(self):
+        return self._context['summary']
+
+    @property
+    def extra_state_attributes(self):
+        context = self._context
+        return {'Aktuell auswertbar': context['fresh'],
+                'Anzahl Meldungen in letzter Portalabfrage': context['count'],
+                'Letzte erfolgreiche Fehlerabfrage': context['observed_at'],
+                'Meldungen der letzten Portalabfrage': context['current'],
+                'Zuletzt beobachtete Meldungen': context['recent'],
+                'Hinweis': context['note']}
 
 
 class AlphaESSWallboxStatusSensor(AlphaESSWallboxEntity, SensorEntity):

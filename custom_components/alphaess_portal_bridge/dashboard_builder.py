@@ -436,6 +436,14 @@ def build_wallbox_views(box: WallboxDashboard, *, prefix: str = "",
             'Portal-Verbindung, Statusrückmeldung und gemeldete Störung werden getrennt bewertet. '
             'Details und Rohcode öffnest du über die Diagnosekachel. '
             'Fehlende Statusangaben belegen keinen bestimmten RS485-Defekt.'))
+    if inverter_diagnosis := e.get('inverter_diagnosis'):
+        info.append(_tile(inverter_diagnosis, 'Wechselrichter-Diagnose', icon='mdi:solar-power-variant-outline'))
+        info.append(_help('Wechselrichter-Diagnose erklärt',
+            'Zeigt Meldungen des zugeordneten Wechselrichters aus der letzten Portalabfrage. '
+            'Codes und zuletzt beobachtete Meldungen stehen in den Kachel-Details. '
+            'Die Abfrage läuft bei eingeschalteter Diagnoseaufzeichnung alle fünf Minuten. '
+            'Eine leere Liste bestätigt keine physische Fehlerbehebung. '
+            'Der Wallbox-Status bleibt unabhängig davon erhalten.'))
     details = [{"entity": e[key], "name": name} for key, name in (
         ("information_model", "Modell"), ("portal_profile", "Portal-Profil"),
         ("information_sn", "Serialnummer"), ("information_softwareVersion", "Software"),

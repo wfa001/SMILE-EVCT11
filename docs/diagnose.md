@@ -87,6 +87,42 @@ Zusatzquellen wird das Ergebnis in der Diagnose vermerkt; eine fehlgeschlagene
 Fehlerabfrage bedeutet keine Entwarnung. Der ZIP-Download exportiert diese
 Beobachtungen aus dem Hintergrund, ohne Fehlerquellen erneut abzufragen.
 
+### Wechselrichter-Diagnose
+
+Auf der Geräteseite und im mitgelieferten Dashboard unter **Einstellungen** gibt
+es eine eigene Kachel **Wechselrichter-Diagnose**. Sie zeigt ausschließlich die
+Meldungen des eindeutig zugeordneten Wechselrichters. Wallbox-Status und
+Wallbox-Diagnose bleiben davon unabhängig. Die Kachel-Details enthalten Codes,
+Originaltitel, den Empfangszeitpunkt der letzten Fehlerliste und zuletzt
+beobachtete Meldungen. Bekannte Zuordnungen werden nur bei passendem Modell,
+Code und Originaltitel erläutert; unbekannte Meldungen bleiben sichtbar.
+Je Liste werden höchstens acht Meldungen in den Sensorattributen angezeigt;
+die Anzahl zählt alle empfangenen Wechselrichtermeldungen. Die vollständige
+empfangene Liste steht in der erweiterten Diagnose.
+
+**Keine Meldung in letzter Portalabfrage** bedeutet nur, dass die empfangene Liste
+leer war. Es bestätigt weder die Behebung einer Störung noch einen erfolgreichen
+Neustart. Bei Abfragefehlern, unklarer Zuordnung, deaktivierter Aufzeichnung oder
+einem Alter von mehr als 330 Sekunden wird keine aktuelle Anzahl angegeben.
+Der Fünf-Minuten-Abruf ist keine Echtzeitüberwachung.
+
+Die erweiterte ZIP enthält unter `optional_reads.sites[].fault_history` bis zu
+32 zuletzt beobachtete Fehlerereignisse je Anlage. Nach einer leeren Liste bleiben
+diese mit ihren ursprünglichen Empfangszeiten erhalten. Die Historie im Speicher
+gilt für den laufenden Aufzeichnungsabschnitt und wird bei erfolgreichen Abfragen
+nach spätestens 24 Stunden bereinigt; nach einem Bridge-/HA-Neustart beginnt sie
+neu. Ältere Aufzeichnungen bleiben innerhalb der regulären ZIP-Verlaufsfrist
+auswertbar. Frühere Meldungen sind kein Nachweis weiterhin aktiver Störungen.
+
+Für noch nicht erfasste Details werden höchstens drei Abfragen je Durchlauf
+verteilt, auch wenn die ursprüngliche Meldung inzwischen nicht mehr in der Liste
+steht. Die API fragt Details nur über Gerät und Code ab. Eine später empfangene
+Detailantwort wird deshalb mit eigenem Empfangszeitpunkt gespeichert und nicht
+als gesicherter Detailinhalt des früheren Ereignisses ausgegeben. Der normale
+JSON-Diagnosedownload enthält hierzu nur Verfügbarkeit und Anzahl, keine
+Fehlertexte oder Gerätekennungen. Die ZIP verwendet auch für die Fehlerhistorie
+die bestehende Bereinigung persönlicher Daten.
+
 Zusätzlich werden direkte Gerätedetails, Ladeeinstellungen, erweiterte
 Einstellungen und sieben Kalendertage Energie je bekannter Wallbox untersucht.
 Das ergänzt den möglichen Anlagen-Gesamtwert, ohne Energiesensoren auf eine noch

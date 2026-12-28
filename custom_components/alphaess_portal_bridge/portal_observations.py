@@ -10,6 +10,9 @@ import time
 SAMPLE_INTERVAL_SECONDS = 300
 _MAX_SITES = 4
 _MAX_DETAILS = 3
+_MAX_FAULT_HISTORY = 32
+_MAX_DISPLAY_FAULTS = 8
+_FAULT_RETENTION_SECONDS = 86400
 _MAX_WALLBOXES = 4
 _CAPABILITY = re.compile(
     r"support|availability|(?:^|\.)(?:can[A-Z]|enable)|parallel|powerShare|threeUnbalance|"
@@ -61,6 +64,81 @@ def _serial(value):
     return value.strip().upper() if isinstance(value, str) else None
 
 
+def _fault_key(fault):
+    """Keep distinct reported events separate; never infer an event timestamp."""
+    return (_serial(fault.get("sysSn")), str(fault.get("errorCode")),
+            str(fault.get("ts", "")), str(fault.get("createDatetime", "")))
+
+
+# These code/title pairs were received together from a SMILE-S6-HV portal.
+# No numeric table from another inverter or wallbox model is assumed here.
+_CONFIRMED_FAULTS = {
+    ("100000", "Grid_OVP"): "Netzspannung zu hoch",
+    ("100001", "Grid_UVP"): "Netzspannung zu niedrig",
+    ("100002", "Grid_OFP"): "Netzfrequenz zu hoch",
+    ("100003", "Grid_UFP"): "Netzfrequenz zu niedrig",
+    ("100004", "Phase_locked_fault"): "Störung der Netzsynchronisation",
+    ("200018", "Comm failure"): "Kommunikationsfehler; betroffene Verbindung nicht angegeben",
+}
+
+
+def _public_fault(fault, model):
+    """A small presentation projection; no address, serial or arbitrary details."""
+    code = str(fault.get("errorCode", ""))[:64]
+    title = fault.get("errorTitle")
+    title = title[:160] if isinstance(title, str) else None
+    meaning = _CONFIRMED_FAULTS.get((code, title)) if model == "SMILE-S6-HV" else None
+    return {"code": code, "title": title, "meaning": meaning,
+            "mapping": "confirmed_code_title_model" if meaning else "portal_original",
+            "reported_at_raw": fault["ts"][:64] if isinstance(fault.get("ts"), str) else None}
+
+
+def inverter_fault_context(sample, wallbox_sn, inverter_sn, *, enabled=True, stopped=False, now=None):
+    """Describe a cloud observation, never claim a physical fault was cleared."""
+    now = now or datetime.now(timezone.utc)
+    result = {"summary": "Noch nicht abgefragt", "fresh": False, "count": None,
+              "observed_at": None, "current": [], "recent": [],
+              "note": "Portal-Fehlerliste, Abfrage alle fünf Minuten. Eine leere Liste bestätigt keine physische Fehlerbehebung. Angezeigt werden höchstens acht Einträge je Liste; vollständige Beobachtungen stehen in der erweiterten Diagnose."}
+    sites = [row for row in sample.get("sites", [])
+             if _serial(wallbox_sn) and _serial(inverter_sn)
+             if any(_serial(box.get("sn")) == _serial(wallbox_sn) for box in row.get("wallboxes", []))
+             and any(_serial(inv.get("sn")) == _serial(inverter_sn) for inv in row.get("inverters", []))]
+    if len(sites) == 1:
+        site = sites[0]
+        model = next((inv.get("model") for inv in site.get("devices", {}).get("ess", [])
+                      if _serial(inv.get("sysSn")) == _serial(inverter_sn)), None)
+        result["observed_at"] = site.get("faults_observed_at")
+        for event in site.get("fault_history", []):
+            if _serial(event["fault"].get("sysSn")) == _serial(inverter_sn):
+                result["recent"].append({**_public_fault(event["fault"], model),
+                    "first_observed_at": event["first_observed_at"],
+                    "last_observed_at": event["last_observed_at"]})
+        try:
+            observed = datetime.fromisoformat(result["observed_at"])
+            age = (now - observed).total_seconds()
+            result["fresh"] = (0 <= age <= SAMPLE_INTERVAL_SECONDS + 30
+                               and site.get("faults_result") == "received"
+                               and sample.get("result") in ("received", "partial"))
+        except (TypeError, ValueError):
+            pass
+        if result["fresh"]:
+            faults = [fault for fault in site.get("faults", [])
+                      if _serial(fault.get("sysSn")) == _serial(inverter_sn)]
+            result["current"] = [_public_fault(fault, model) for fault in faults[:_MAX_DISPLAY_FAULTS]]
+            result["count"] = len(faults)
+            result["summary"] = (f"{result['count']} Wechselrichtermeldung(en) im Portal"
+                                 if result["count"] else "Keine Meldung in letzter Portalabfrage")
+        else:
+            result["summary"] = "Fehlerabfrage nicht aktuell auswertbar"
+    elif sample.get("result") != "not_sampled":
+        result["summary"] = "Wechselrichterzuordnung nicht eindeutig"
+    if not enabled or stopped:
+        result.update(summary="Diagnoseaufzeichnung deaktiviert" if not enabled else "Abfrage angehalten",
+                      fresh=False, count=None, current=[])
+    result["recent"] = result["recent"][:_MAX_DISPLAY_FAULTS]
+    return result
+
+
 def matched_sites(inventories, bindings):
     """Only a unique nested inverter/charger relation identifies a fault scope."""
     matches = {box: [] for box in bindings}
@@ -95,7 +173,7 @@ class PortalObservations:
     require a separately verified session and are deliberately not probed.
     """
 
-    def __init__(self, api, bindings, *, clock=time.monotonic, today=None):
+    def __init__(self, api, bindings, *, clock=time.monotonic, today=None, on_change=None):
         self.api, self.bindings, self._clock = api, bindings, clock
         self._today = today or (lambda: datetime.now(timezone.utc).date())
         self._running = None
@@ -104,6 +182,7 @@ class PortalObservations:
         self._unsupported_until = {}
         self._wallboxes = {}
         self._sample = {"result": "not_sampled"}
+        self._on_change = on_change
 
     def stop(self):
         self._stopped = True
@@ -111,11 +190,18 @@ class PortalObservations:
             self._running.cancel()
 
     def snapshot(self):
-        return copy.deepcopy({"revision": 2, "sampling_interval_seconds": SAMPLE_INTERVAL_SECONDS,
+        return copy.deepcopy({"revision": 3, "sampling_interval_seconds": SAMPLE_INTERVAL_SECONDS,
                               "optional_reads": self._sample, "wallboxes": self._wallboxes,
                               "legacy_app_sources": "not_probed_session_not_verified",
                               "firmware_sources": "generic_service_found_wallbox_target_not_verified_not_probed",
                               "wallbox_reset": "not_verified_no_control_exposed"})
+
+    def inverter_context(self, wallbox_sn, inverter_sn):
+        sample = self._sample
+        if _serial(self.bindings().get(wallbox_sn)) != _serial(inverter_sn):
+            sample = {"result": "no_unique_site"}
+        return inverter_fault_context(sample, wallbox_sn, inverter_sn,
+            enabled=self.api.history.enabled, stopped=self._stopped)
 
     def observe_wallbox(self, data, api):
         history = self.api.history
@@ -151,8 +237,12 @@ class PortalObservations:
         # A diagnostic timer must not restart a rejected authentication flow.
         if getattr(self.api, "_authentication_error", None) is not None:
             self._sample = {**self._sample, "result": "authentication_paused"}
+            if self._on_change is not None:
+                self._on_change()
             return
         self._running = asyncio.current_task()
+        self._unsupported_until = {key: deadline for key, deadline in self._unsupported_until.items()
+                                   if deadline > self._clock()}
         self._next_sample = self._clock() + SAMPLE_INTERVAL_SECONDS
         attempt = _stamp()
         try:
@@ -169,11 +259,17 @@ class PortalObservations:
                            error_type=type(err).__name__, http_status=getattr(err, "status", None))
         finally:
             self._running = None
+            for site in self._sample.get("sites", []):
+                for detail in site.get("fault_details", []):
+                    if detail.get("result") == "collecting":
+                        detail["result"] = "interrupted"
             for row in self._sample.get("wallbox_readbacks", []):
                 for source in row["sources"].values():
                     if source.get("result") == "collecting":
                         source["result"] = "interrupted"
                         self._sample["wallbox_reads_result"] = "interrupted"
+            if self._on_change is not None and not self._stopped:
+                self._on_change()
 
     async def _sample_sites(self, attempt):
         sites = await self.api._async_get("/internal/v1/sites",
@@ -196,11 +292,14 @@ class PortalObservations:
             inventories[site_id] = document
         scopes = matched_sites(inventories, self.bindings())
         previous = {row["site_id"]: row for row in self._sample.get("sites", [])}
-        rows, detail_budget = [], _MAX_DETAILS
-        for site_id, scope in scopes.items():
-            row = {**previous.get(site_id, {}), **scope, "site_id": site_id,
-                   "devices": inventories[site_id], "devices_observed_at": _stamp()}
-            rows.append(row)
+        rows = [{**copy.deepcopy(previous.get(site_id, {})), **scope, "site_id": site_id,
+                 "devices": inventories[site_id], "devices_observed_at": _stamp(),
+                 "faults_result": "collecting"} for site_id, scope in scopes.items()]
+        # Publish partial progress before awaits so timeouts cannot erase a list
+        # already received in this batch.
+        self._sample = {**self._sample, "attempted_at": attempt, "result": "collecting", "sites": rows}
+        for row in rows:
+            site_id = row["site_id"]
             if self._unsupported_until.get(site_id, 0) > self._clock():
                 row["faults_result"] = "unsupported_or_forbidden_cooldown"
                 continue
@@ -215,39 +314,88 @@ class PortalObservations:
                 if row["faults_http_status"] == 429:
                     raise  # End this entire optional batch; retry after a longer pause.
                 continue
-            if not isinstance(faults, list):
+            if (not isinstance(faults, list) or any(
+                    not isinstance(fault, dict) or not _serial(fault.get("sysSn"))
+                    or type(fault.get("errorCode")) not in (str, int)
+                    or not str(fault["errorCode"]) for fault in faults)):
                 row["faults_result"] = "unexpected_schema"
                 continue  # Raw payload is in API history; do not clear a previous fault list.
-            row.update(faults=faults, faults_observed_at=_stamp(), faults_result="received",
+            observed_at = _stamp()
+            row.update(faults=faults, faults_observed_at=observed_at, faults_result="received",
                        fault_details=[], faults_http_status=200)
-            related = {_serial(device["sn"]) for device in scope["wallboxes"] + scope["inverters"]}
-            seen = set()
+            related = {_serial(device["sn"]) for device in row["wallboxes"] + row["inverters"]}
+            # Keep recent evidence even when the next valid list is empty.
+            # Raw responses and private fields still use the archive sanitizer.
+            events = {_fault_key(event["fault"]): copy.deepcopy(event)
+                      for event in row.get("fault_history", [])
+                      if self._clock() - event["last_seen_monotonic"] <= _FAULT_RETENTION_SECONDS}
             for fault in faults:
-                if not isinstance(fault, dict) or detail_budget == 0:
+                if _serial(fault["sysSn"]) not in related:
                     continue
-                sn, code = fault.get("sysSn"), fault.get("errorCode")
-                if (_serial(sn) not in related or type(code) not in (str, int)
-                        or not str(code) or (sn, code) in seen):
-                    continue
-                seen.add((sn, code))
-                detail_budget -= 1
-                detail = {"sysSn": sn, "errorCode": code, "attempted_at": _stamp()}
-                try:
-                    detail["response"] = await self.api._async_get(f"/internal/v1/sites/{site_id}/fault",
-                        params={"sysSn": sn, "errorCode": code}, step="diagnostic fault detail", supplemental=True)
-                    detail["result"] = "received"
-                except Exception as err:
-                    detail.update(result="request_failed", http_status=getattr(err, "status", None))
-                    if detail["http_status"] == 429:
-                        raise
-                row["fault_details"].append(detail)
+                key = _fault_key(fault)
+                event = events.setdefault(key, {"first_observed_at": observed_at})
+                event.update(fault=copy.deepcopy(fault), last_observed_at=observed_at,
+                             last_seen_monotonic=self._clock())
+            row["fault_history"] = sorted(events.values(),
+                key=lambda event: (event["last_observed_at"], event["first_observed_at"]),
+                reverse=True)[:_MAX_FAULT_HISTORY]
+        detail_requests = await self._sample_fault_details(rows)
         self._sample = {"attempted_at": attempt, "completed_at": _stamp(),
                         "result": ("received" if all(row.get("faults_result") == "received" for row in rows)
                                    else "partial") if scopes else "no_unique_site",
                         "sites": rows, "interpretation": "site_fault_context_not_wallbox_status",
                         "wallbox_readbacks": self._sample.get("wallbox_readbacks", [])}
         self.api.history.record("bridge", event="portal_observation_sample", result=self._sample["result"],
-                                matched_sites=len(scopes), detail_requests=_MAX_DETAILS - detail_budget)
+                                matched_sites=len(scopes), detail_requests=detail_requests)
+
+    async def _sample_fault_details(self, rows):
+        """Fair bounded queue, including brief faults absent from the next list.
+
+        The detail API only takes serial/code. A later reply is a separate
+        observation, not proof that its fields belong to the earlier event.
+        """
+        pending = []
+        for row in rows:
+            if row.get("faults_result") != "received":
+                continue
+            related = {_serial(device["sn"]) for device in row["wallboxes"] + row["inverters"]}
+            for event in row.get("fault_history", []):
+                if (self._clock() - event["last_seen_monotonic"] > _FAULT_RETENTION_SECONDS
+                        or _serial(event["fault"]["sysSn"]) not in related
+                        or event.get("detail", {}).get("result") == "received"):
+                    continue
+                pending.append((row, event))
+        pending.sort(key=lambda pair: pair[1].get("detail_attempt_monotonic", float("-inf")))
+        seen, requests = set(), 0
+        for row, event in pending:
+            fault, site_id = event["fault"], row["site_id"]
+            sn, code = fault["sysSn"], fault["errorCode"]
+            key = (site_id, _serial(sn), str(code))
+            if key in seen or self._unsupported_until.get(("detail", *key), 0) > self._clock():
+                continue
+            seen.add(key)
+            event["detail_attempt_monotonic"] = self._clock()
+            detail = {"sysSn": sn, "errorCode": code, "attempted_at": _stamp(), "result": "collecting",
+                      "interpretation": "separate_detail_observation_not_event_identity"}
+            event["detail"] = detail
+            row.setdefault("fault_details", []).append(detail)
+            requests += 1
+            try:
+                detail["response"] = await self.api._async_get(f"/internal/v1/sites/{site_id}/fault",
+                    params={"sysSn": sn, "errorCode": code}, step="diagnostic fault detail", supplemental=True)
+                response = detail["response"]
+                valid = (isinstance(response, dict) and _serial(response.get("sysSn")) == _serial(sn)
+                         and str(response.get("errorCode")) == str(code))
+                detail.update(result="received" if valid else "unexpected_schema", observed_at=_stamp())
+            except Exception as err:
+                detail.update(result="request_failed", http_status=getattr(err, "status", None))
+                if detail["http_status"] in (403, 404):
+                    self._unsupported_until[("detail", *key)] = self._clock() + 3600
+                if detail["http_status"] == 429:
+                    raise
+            if requests == _MAX_DETAILS:
+                break
+        return requests
 
     async def _sample_wallboxes(self):
         """Read the charger's H5-backed resources; do not activate any settings."""
