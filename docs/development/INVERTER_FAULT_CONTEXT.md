@@ -27,12 +27,56 @@ eine begrenzte Historie und die faire Detailwarteschlange.
 - [Installationshandbuch auf alphaess.com](https://www.alphaess.com/Download/Installation_manual/Installationshandbuch_DE_SMILE-S6-HV.pdf), Abschnitt 9.2.1, gedruckte Seite 54 ff. Der abgerufene Inhalt trägt den Titel **STORION SMILE-Hi5-INV**, trotz S6-HV im Dateinamen.
 - [G3-Installationshandbuch auf alphaess.com](https://www.alphaess.com/Public/Uploads/uploadfile/files/20220719/5.InstallationManual_EN_SMILE-G3_V01_20220719.pdf), Abschnitt 10.2.1, gedruckte Seite 60 ff. Inhalt/Geltungsbereich: **SMILE-G3-S5 / S3.6 / B5**.
 
-Die Zahlen allein sind damit keine universelle AlphaESS-Codebibliothek. Dieses
-Update erläutert nur die sechs direkt zusammen beobachteten Paare bei passendem
-Modell; es übernimmt keine fremde Tabelle für andere Wechselrichter oder G1T/G2T.
+Die Zahlen allein sind damit keine universelle AlphaESS-Codebibliothek.
 `200018` belegt insbesondere keinen bestimmten RS485-, BMS- oder Wallbox-Defekt.
-Neue Modelle/Paare erst nach passendem Herstellerbeleg oder einer eindeutigen
+Neue Paare erst nach passendem Herstellerbeleg oder einer eindeutigen
 API-Beobachtung ergänzen und mit Quellenangabe testen.
+
+## Gemeinsame APK-Gerätetabelle
+
+Die frühere Auswertung der AlphaESS-App 7.4.6 enthält 40 feste Zahlen-/Namenspaare
+in `DeviceHelper.getErrorNameBy` (`0x20291f8`). Das wiedergefundene Belegpaket
+enthält die vollständige Tabelle und den rekonstruierten Funktionsausschnitt.
+[APP_DEVICE_CODES.json](APP_DEVICE_CODES.json) dokumentiert die 40 Originalnamen,
+APK-Fingerabdruck, Werkzeugrevision sowie Prüfsummen von Belegpaket und Ausschnitt.
+Das Repository enthält diese Fakten und eigene kurze deutsche Erläuterungen,
+keine APK oder vollständige Assemblierung.
+
+Die App-Funktion hat eine gemeinsame Tabelle ohne eine G1T-/G2T-Auswahl. Das ist
+ein Beleg für die App-Zuordnung, nicht dafür, dass jede Firmware jedes Modells
+diese Werte im Cloud-Live-Feld `faultCode` liefert. Es gibt außerdem ein anderes
+Herstellerwörterbuch mit 751 API-/Geschäftsmeldungen. 21 Nummern überschneiden
+sich bei abweichender Bedeutung; beispielsweise steht `100000` im Gerätebereich
+für `Grid_OVP`, im API-Wörterbuch für eine fehlende Kontakt-E-Mail-Adresse.
+
+Der Laufzeithelfer `device_fault_codes.py` beachtet deshalb die Quelle:
+
+- Nur Paare aus der bekannten Anlagen-Fehlerliste (`site_fault_list`) können eine
+  Erklärung erhalten. Die interne Funktion verlangt die Quelle ausdrücklich.
+- Code und Herstellername müssen zusammenpassen. Für den Namensvergleich werden
+  nur Groß-/Kleinschreibung, Leerraum und Unterstriche vereinheitlicht. Es gibt
+  keine Teilstring- oder unscharfe Zuordnung. Der angezeigte Originaltitel bleibt
+  unverändert. Eine einzelne WR-Modellfreigabeliste ist dafür nicht mehr nötig.
+- Treffer aus der 40er-Tabelle tragen `mapping: app_code_title_match` und
+  `mapping_source: alphaess_app_7_4_6_device_helper`. Die deutschen Kurztexte
+  erläutern den Namen, liefern keine zusätzliche Ursachen- oder Schweregradanalyse.
+- `100004 / Phase_locked_fault` und `200018 / Comm failure` sind nicht Teil der
+  APK-Tabelle. Sie bleiben als zusätzlich beobachtete Portalpaare mit eigener
+  Herkunft erhalten (`observed_portal_code_title_pair`).
+- Bei fehlendem/abweichendem Namen bleibt `meaning` leer und der Originaltitel
+  maßgeblich. Eine bekannte Nummer kann einen `catalog_candidate` bekommen,
+  ausdrücklich mit `verified_for_source: false`. Unbekannte Nummern bleiben roh.
+- Rohlisten und Fehlerobjekte werden nicht verändert. In `fault_history` steht
+  die ergänzende Einordnung unter `code_interpretation`, auch für zugeordnete
+  Wallboxen. Nur deren ohnehin erfasste Meldungen werden berücksichtigt.
+- Ein numerisches `wallbox_status.faultCode` aus `real_status` kann in der ZIP
+  einen `live_fault_catalog_candidate` erhalten. Das ist keine bestätigte
+  Übersetzung dieses Live-Felds und beeinflusst den produktiven Wallbox-Status
+  nicht. System-Fallback-Antworten erzeugen diesen Hinweis nicht.
+- Allgemeine API-Fehler bekommen über diesen Helfer keine Geräteerklärung oder
+  Kandidaten. Das 751er-Wörterbuch wird weder eingebunden noch zusätzlich geladen.
+
+Die Erweiterung benötigt keine neuen Endpunkte, Anmeldungen oder Abfrageintervalle.
 
 ## Datenfluss
 
@@ -90,6 +134,11 @@ API-Beobachtung ergänzen und mit Quellenangabe testen.
 6. Diagnoseaufzeichnung in den Optionen ausschalten: keine Zusatzanfragen und
    keine als frisch ausgegebene Fehleranzahl. Nach Wiederaktivierung/Neustart
    beginnt der Arbeitsspeicherverlauf neu.
+7. Bei vorhandener Gerätemeldung Code, Titel und Herkunft vergleichen. Ein
+   passendes APK-Paar muss auch an einem anderen WR-Modell als dem SMILE-S6-HV
+   erklärbar sein. Fehlender/abweichender Titel darf nur einen unbestätigten
+   Kandidaten liefern. Numerische Livecodes weiterhin mit dem unveränderten
+   Wallbox-Status vergleichen; aus dem Kandidaten keine aktive Störung ableiten.
 
 Für diese Abnahme ist kein absichtliches Abschalten von FI/LS, Trennen von RS485
 oder Auslösen elektrischer Fehler nötig. Mehranlagen-/Mehrwallbox-Szenarien sind

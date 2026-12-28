@@ -17,6 +17,12 @@ Wallbox-Ressourcen, den G1T-Hinweis zur ESS-Steuerungsfreigabe und einen allgeme
 Firmware-Dienst. Sie sind separat in [H5_WALLBOX_FINDINGS.md](H5_WALLBOX_FINDINGS.md)
 dokumentiert. Dort ist auch die Kennung der Wallbox-Umbenennen-Aufrufkette geklärt.
 
+**Ergänzung zur Fehlercodetabelle:** Die wiedergefundene Aufrufanalyse enthält
+40 gemeinsame Gerätecode-/Namenspaare der App. Ihre quellengebundene Verwendung,
+Abgrenzung zum API-Wörterbuch und die vollständige Herkunft sind unter
+[Gemeinsame APK-Gerätetabelle](INVERTER_FAULT_CONTEXT.md#gemeinsame-apk-ger%C3%A4tetabelle)
+und in [APP_DEVICE_CODES.json](APP_DEVICE_CODES.json) dokumentiert.
+
 ## Zusätzliche Einstellungen und Befehle
 
 | Befund | Beleg / genaue Abgrenzung | Umsetzung in der Bridge |

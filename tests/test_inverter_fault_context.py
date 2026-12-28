@@ -4,6 +4,7 @@ import copy
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import runpy
+from bridge_pure_modules import load_pure_module
 from types import SimpleNamespace
 import unittest
 
@@ -11,7 +12,7 @@ from test_account_discovery import inventory
 from test_managed_dashboard import builder, cards, adapter_namespace, Registry, row, entry
 
 ROOT = Path(__file__).resolve().parents[1] / 'custom_components' / 'alphaess_portal_bridge'
-helpers = runpy.run_path(str(ROOT / 'portal_observations.py'))
+helpers = load_pure_module('portal_observations')
 context = helpers['inverter_fault_context']
 NOW = datetime(2026, 12, 28, 16, 7, tzinfo=timezone.utc)
 PAIRS = [('100004', 'Phase_locked_fault'), ('100003', 'Grid_UFP'), ('100002', 'Grid_OFP'),
@@ -36,18 +37,19 @@ def read(document, **kwargs):
 
 
 class FaultContextTests(unittest.TestCase):
-    def test_six_confirmed_pairs_are_model_scoped_and_originals_remain_visible(self):
+    def test_six_confirmed_pairs_keep_their_sources_and_originals(self):
         result = read(sample())
         self.assertTrue(result['fresh'])
         self.assertEqual(result['count'], 6)
         self.assertEqual([(f['code'], f['title']) for f in result['current']], PAIRS)
-        self.assertTrue(all(f['meaning'] and f['mapping'] == 'confirmed_code_title_model'
-                            for f in result['current']))
+        self.assertTrue(all(f['meaning'] for f in result['current']))
+        self.assertEqual({f['mapping'] for f in result['current']},
+                         {'app_code_title_match', 'observed_portal_code_title_pair'})
         self.assertIn('Verbindung nicht angegeben', result['current'][5]['meaning'])
         self.assertNotIn('PRIVATE-ADDRESS', str(result))
         self.assertNotIn('sysSn', str(result))
 
-    def test_unknown_codes_titles_models_and_other_devices_are_not_misattributed(self):
+    def test_pairs_work_across_models_but_unknown_codes_and_other_devices_are_not_misattributed(self):
         document = sample()
         site = document['sites'][0]
         site['faults'] += [{'sysSn': 'BOX-A', 'errorCode': 'WALLBOX'},
@@ -57,7 +59,9 @@ class FaultContextTests(unittest.TestCase):
         self.assertEqual(read(document)['current'][-1]['title'], 'New fault')
         self.assertIsNone(read(document)['current'][-1]['meaning'])
         site['devices']['ess'][0]['model'] = 'SMILE-G3-S5-INV'
-        self.assertTrue(all(f['meaning'] is None for f in read(document)['current']))
+        self.assertTrue(all(f['meaning'] for f in read(document)['current'][:6]))
+        site['devices']['ess'][0].pop('model')
+        self.assertTrue(all(f['meaning'] for f in read(document)['current'][:6]))
         site['devices']['ess'][0]['model'] = 'SMILE-S6-HV'
         site['faults'][0]['errorTitle'] = 'Different meaning'
         self.assertIsNone(read(document)['current'][0]['meaning'])

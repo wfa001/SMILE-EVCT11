@@ -94,11 +94,27 @@ es eine eigene Kachel **Wechselrichter-Diagnose**. Sie zeigt ausschließlich die
 Meldungen des eindeutig zugeordneten Wechselrichters. Wallbox-Status und
 Wallbox-Diagnose bleiben davon unabhängig. Die Kachel-Details enthalten Codes,
 Originaltitel, den Empfangszeitpunkt der letzten Fehlerliste und zuletzt
-beobachtete Meldungen. Bekannte Zuordnungen werden nur bei passendem Modell,
-Code und Originaltitel erläutert; unbekannte Meldungen bleiben sichtbar.
+beobachtete Meldungen. Die gemeinsame Gerätecodetabelle der AlphaESS-App enthält
+40 Zuordnungen. Stimmen Code und Herstellername einer Portal-Gerätemeldung
+überein, zeigt die Bridge modellübergreifend eine kurze Erklärung und deren
+Herkunft an. Zwei zusätzlich beobachtete Portalpaare sind separat gekennzeichnet.
+Originalcode und Originaltitel bleiben erhalten; unbekannte Meldungen bleiben sichtbar.
 Je Liste werden höchstens acht Meldungen in den Sensorattributen angezeigt;
 die Anzahl zählt alle empfangenen Wechselrichtermeldungen. Die vollständige
 empfangene Liste steht in der erweiterten Diagnose.
+
+Ein fehlender oder abweichender Herstellername wird nicht durch einen vermuteten
+Fehler ersetzt. Bei bekannter Nummer steht gegebenenfalls ein
+`catalog_candidate` mit `verified_for_source: false` in den Details. Dieser Name
+aus der App-Tabelle ist nur ein Vergleichshinweis für die Diagnose.
+
+In der erweiterten ZIP erhält die Historie für zugeordnete Wechselrichter- und
+Wallbox-Meldungen ebenfalls eine `code_interpretation`. Ein nur numerischer
+G1T-/G2T-Livewert im Feld `faultCode` bekommt höchstens einen unbestätigten
+`live_fault_catalog_candidate`. Die Verbindung zwischen diesem Live-Feld und der
+APK-Tabelle ist weiterhin nicht allgemein belegt. Daraus wird weder ein anderer
+Wallbox-Status noch eine Steuerungsaktion abgeleitet. Die allgemeinen API- und
+Berechtigungsfehler von AlphaESS gehören zu einem eigenen Codebereich.
 
 **Keine Meldung in letzter Portalabfrage** bedeutet nur, dass die empfangene Liste
 leer war. Es bestätigt weder die Behebung einer Störung noch einen erfolgreichen

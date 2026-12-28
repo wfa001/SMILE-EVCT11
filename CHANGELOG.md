@@ -2,6 +2,9 @@
 
 ## Unveröffentlicht
 
+- Gemeinsame APK-Gerätecodetabelle mit 40 belegten Code-/Namenspaaren eingebunden. Passende Paare aus der Anlagen-Fehlerliste werden modellübergreifend erklärt; Originalwerte und Herkunft bleiben sichtbar. Die beiden zusätzlichen Portalpaare `100004` und `200018` bleiben separat gekennzeichnet.
+- Erweiterte Diagnose ergänzt die Einordnung auch für zugeordnete Wallbox-Meldungen. Rein numerische G1T-/G2T-Livecodes bekommen nur einen ausdrücklich unbestätigten APK-Hinweis; Lade- und Fehlerstatus bleiben unverändert. Allgemeine API-/Geschäftsfehler werden getrennt behandelt.
+
 - Eigene Wechselrichter-Diagnose je Wallbox mit letzter Portalabfrage, unveränderten Codes und getrennt gekennzeichneten früheren Meldungen; Wallbox-Status bleibt unabhängig. Sechs am SMILE-S6-HV bestätigte Code-/Titelpaare erhalten eine kurze Erläuterung.
 - Erweiterte Diagnose bewahrt bis zu 32 Fehlerereignisse je eindeutig zugeordneter Anlage für bis zu 24 Stunden im laufenden Aufzeichnungsabschnitt. Leere Listen, fehlgeschlagene Abfragen und veraltete Beobachtungen werden getrennt behandelt.
 - Fehlerdetails werden mit weiterhin höchstens drei GETs je Fünf-Minuten-Abfrage fair verteilt; auch kurzzeitig sichtbare Meldungen bleiben vorgemerkt. Spätere Detailantworten gelten als eigene Beobachtung.

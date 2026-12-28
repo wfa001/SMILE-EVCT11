@@ -5,6 +5,7 @@ from datetime import date
 import json
 from pathlib import Path
 import runpy
+from bridge_pure_modules import load_pure_module
 from types import SimpleNamespace
 import unittest
 from unittest.mock import AsyncMock, Mock, patch
@@ -15,7 +16,7 @@ import test_api_history as history_tests
 from test_authentication_recovery import make_api, PortalConnectionError
 
 ROOT = Path(__file__).resolve().parents[1] / 'custom_components' / 'alphaess_portal_bridge'
-O = runpy.run_path(str(ROOT / 'portal_observations.py'))
+O = load_pure_module('portal_observations')
 Observer = O['PortalObservations']
 
 
@@ -41,6 +42,18 @@ class ObservationTests(unittest.TestCase):
                                              status_source='system')
         self.assertEqual(observation['selected_status_source'], 'system')
         self.assertEqual(observation['session_candidate_fields']['selected_status'], ['ev1_chgenergy_real'])
+
+    def test_live_numeric_wallbox_code_is_only_an_unconfirmed_diagnostic_hint(self):
+        status = {'status': 'Fault', 'faultCode': 39}
+        for profile in ('g1T', 'g2T'):
+            observation = O['wallbox_observation']({profile: {}}, {}, status, status_source='real_status')
+            hint = observation['live_fault_catalog_candidate']
+            self.assertEqual(hint['field'], 'wallbox_status.faultCode')
+            self.assertEqual(hint['candidate']['name'], 'EVChargerLost')
+            self.assertFalse(hint['candidate']['verified_for_source'])
+            fallback = O['wallbox_observation']({profile: {}}, status, status, status_source='system')
+            self.assertIsNone(fallback['live_fault_catalog_candidate'])
+        self.assertEqual(status, {'status': 'Fault', 'faultCode': 39})
 
     def test_changes_are_recorded_and_failed_settings_reads_cannot_remove_fields(self):
         api = SimpleNamespace(history=SimpleNamespace(enabled=True, record=Mock()),
@@ -275,6 +288,19 @@ class SamplingTests(unittest.IsolatedAsyncioTestCase):
         self.now += 300
         await self.observer.async_sample()
         self.assertEqual(sum(call.args[0].endswith('/fault') for call in self.api._async_get.call_args_list), 6)
+
+    async def test_catalog_enriches_inverter_and_wallbox_history_without_changing_raw_faults(self):
+        self.faults = [{'sysSn': 'INV-A', 'errorCode': '100007', 'errorTitle': 'Insulation_fault'},
+                       {'sysSn': 'BOX-A', 'errorCode': '200014', 'errorTitle': 'Relay abnormal'}]
+        original = copy.deepcopy(self.faults)
+        await self.observer.async_sample()
+        [site] = self.observer.snapshot()['optional_reads']['sites']
+        self.assertEqual(site['faults'], original)
+        self.assertEqual(self.faults, original)
+        self.assertEqual(len(site['fault_history']), 2)
+        for event in site['fault_history']:
+            self.assertEqual(event['code_interpretation']['mapping'], 'app_code_title_match')
+        self.assertEqual(self.observer.inverter_context('BOX-A', 'INV-A')['count'], 1)
 
     async def test_failed_details_rotate_instead_of_starving_the_rest(self):
         self.faults = [{'sysSn': 'INV-A', 'errorCode': str(n)} for n in range(6)]
