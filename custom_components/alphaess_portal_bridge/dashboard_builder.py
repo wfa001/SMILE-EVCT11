@@ -430,6 +430,13 @@ def build_wallbox_views(box: WallboxDashboard, *, prefix: str = "",
     info = [_heading("Gerät und Diagnose", "mdi:information-outline")]
     if api:
         info.append(_tile(api, 'Portal-Verbindung', icon='mdi:cloud-check'))
+    if feedback := e.get('settings_feedback'):
+        info.append(_tile(feedback, 'Einstellungsrückmeldung', icon='mdi:message-check-outline'))
+        info.append(_help('Einstellungsrückmeldung erklärt',
+            'Die Kachel-Details zeigen Soll- und zurückgelesene Istwerte des letzten Einstellungsauftrags. '
+            'Eine Bestätigung betrifft den Portalwert, nicht den tatsächlich fließenden Strom.'))
+    if schedule_diagnosis := e.get('schedule_diagnosis'):
+        info.append(_tile(schedule_diagnosis, 'Zeitfensterprüfung', icon='mdi:calendar-check-outline'))
     if diagnosis:
         info.append(_tile(diagnosis, 'Wallbox-Diagnose', icon='mdi:stethoscope'))
         info.append(_help('Diagnose erklärt',
@@ -445,7 +452,7 @@ def build_wallbox_views(box: WallboxDashboard, *, prefix: str = "",
             'Eine leere Liste bestätigt keine physische Fehlerbehebung. '
             'Der Wallbox-Status bleibt unabhängig davon erhalten.'))
     details = [{"entity": e[key], "name": name} for key, name in (
-        ("information_model", "Modell"), ("portal_profile", "Portal-Profil"),
+        ("information_model", "Modell"), ("portal_name", "Name im AlphaESS-Portal"), ("portal_profile", "Portal-Profil"),
         ("information_sn", "Serialnummer"), ("information_softwareVersion", "Software"),
         ("information_hardwareVersion", "Hardware"), ("information_phase", "Hardware-Phasen"),
         ("information_startUpPower", "Startleistung")) if key in e]

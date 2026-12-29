@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+- Neue Informationssensoren „Name im AlphaESS-Portal“, „Einstellungsrückmeldung“ und „Zeitfensterprüfung“ im Dashboard. Portalnamensänderungen aktualisieren nur Metadaten; HA-Gerätenamen und Identitäten bleiben erhalten und die Integration wird dafür nicht neu geladen.
+- Einstellungsaufträge zeigen auf Wunsch Soll-/Istwerte und das Rückleseergebnis je Feld, einschließlich Teilübernahmen. Der Gesamtauftrag wird weiterhin erst nach vollständiger passender Portal-Rücklesung bestätigt.
+- Zeitfensterprüfung weist auf aktive Überschneidungen, G2T-Zeitsteuerung ohne Freigabe und unvollständige Strukturen hin, ohne Zeiten oder Schreibfreigaben zu verändern.
+- Erweiterte Diagnose ergänzt begrenzte Vergleichsaufnahmen für Energie-Kandidaten, Statuszeitstempel, Zeitfensterstrukturen, App-/Bridge-Bedienregeln und geplante Live-Wiederholungen. Offene Legacy-, Umbenennungs- und Firmwaretests werden ausdrücklich als ungeprüft gekennzeichnet; keine neuen API-Probes oder Steuerfunktionen.
+
 - Gemeinsame APK-Gerätecodetabelle mit 40 belegten Code-/Namenspaaren eingebunden. Passende Paare aus der Anlagen-Fehlerliste werden modellübergreifend erklärt; Originalwerte und Herkunft bleiben sichtbar. Die beiden zusätzlichen Portalpaare `100004` und `200018` bleiben separat gekennzeichnet.
 - Erweiterte Diagnose ergänzt die Einordnung auch für zugeordnete Wallbox-Meldungen. Rein numerische G1T-/G2T-Livecodes bekommen nur einen ausdrücklich unbestätigten APK-Hinweis; Lade- und Fehlerstatus bleiben unverändert. Allgemeine API-/Geschäftsfehler werden getrennt behandelt.
 

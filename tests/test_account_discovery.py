@@ -26,6 +26,15 @@ def inventory(inverter='INV-A', boxes=('BOX-A',)):
 
 
 class InventoryTests(unittest.TestCase):
+    def test_portal_name_is_metadata_and_never_part_of_identity(self):
+        document = inventory()
+        document['ess'][0]['evChargers'][0]['nickName'] = 'Carport'
+        result = parse_devices([document])
+        self.assertEqual(result['found']['BOX-A']['portal_name'], 'Carport')
+        binding = merge_bindings({'system_serial': 'OLD-INV', 'wallbox_serial': 'BOX-A'}, result['found'])
+        self.assertEqual(binding['BOX-A']['identity'], 'OLD-INV')
+        self.assertEqual(binding['BOX-A']['portal_name'], 'Carport')
+
     def test_multiple_boxes_on_same_inverter_and_duplicate_copies(self):
         result = parse_devices([inventory(boxes=('BOX-A', 'BOX-B'))])
         self.assertEqual(set(result['found']), {'BOX-A', 'BOX-B'})
@@ -108,6 +117,15 @@ class InventoryTests(unittest.TestCase):
 
 
 class DiscoveryRequests(unittest.IsolatedAsyncioTestCase):
+    async def test_names_are_registered_for_privacy_before_later_fault_descriptions(self):
+        document = inventory()
+        document['ess'][0]['evChargers'][0]['nickName'] = 'Private Carport'
+        remember = Mock()
+        api = SimpleNamespace(history=SimpleNamespace(record=Mock(), add_private_context=remember),
+            _async_get=AsyncMock(side_effect=[[{'id': 'site-A'}], document]))
+        await D['discover'](api)
+        remember.assert_any_call(document)
+
     async def test_complete_inventory_and_duplicate_site_ids(self):
         api = SimpleNamespace(history=SimpleNamespace(record=Mock()), _async_get=AsyncMock(side_effect=[
             [{'id': 'site-A'}, {'id': 'site-A'}, {'id': 'site-B'}], inventory(), inventory('INV-B', ('BOX-B',))]))
@@ -252,6 +270,7 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
             def __init__(self, hass, api, **kwargs):
                 self.api, self.data, self.last_update_success = api, None, True
                 self.stop_followup_refresh = Mock(); self.stop_live_polling = Mock(); self.start_live_polling = Mock()
+                self.async_update_listeners = Mock()
             async def async_config_entry_first_refresh(self):
                 self.data = {'profile': 'g2T', 'wallbox_serial': self.api._wallbox_serial}
         self.discover = AsyncMock(return_value=parse_devices([inventory('NEW-INV')]))
@@ -313,6 +332,21 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
         await self.rediscover()
         self.assertEqual(self.entry.data, before)
         self.manager.async_reload.assert_not_awaited()
+
+    async def test_portal_rename_updates_information_without_reloading_or_renaming_ha(self):
+        await self.setup(self.hass, self.entry)
+        root = self.hass.data['bridge']['same-entry']
+        original_name = root.device_name
+        document = inventory('NEW-INV')
+        document['ess'][0]['evChargers'][0]['nickName'] = 'Carport'
+        self.discover.return_value = parse_devices([document])
+        await self.rediscover()
+        self.manager.async_reload.assert_not_awaited()
+        self.assertEqual(root.portal_name, 'Carport')
+        self.assertEqual(root.device_name, original_name)
+        self.assertEqual(root.identity_prefix, 'OLD-INV')
+        root.async_update_listeners.assert_called_once()
+        self.assertEqual(self.entry.data['wallboxes']['BOX-A']['portal_name'], 'Carport')
 
     async def test_missing_box_is_retained_and_no_live_polling_started(self):
         self.discover.return_value = parse_devices([{'ess': [], 'others': []}])

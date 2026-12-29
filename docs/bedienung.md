@@ -17,6 +17,29 @@ Die Seitenleiste **Wallbox Bridge** öffnet die zur Wallbox passenden Ansichten.
 
 Kurze Erklärungen lassen sich direkt neben den passenden Einstellungen aufklappen. Warnungen erscheinen bei entsprechendem Fehlerzustand.
 
+Unter **Einstellungen** ergänzt die Bridge drei Informationssensoren:
+
+- **Name im AlphaESS-Portal:** Der vom Hersteller gemeldete Gerätename. Der
+  lokale HA-Gerätename und bestehende Entitätskennungen werden dadurch nicht
+  geändert. Cloud-Umbenennungen werden bei der nächsten Geräteerkennung als
+  Metadaten übernommen, ohne die Integration neu zu laden. Fehlt der Name oder
+  ist er nicht eindeutig vorhanden, bleibt die Information gegebenenfalls unbekannt.
+- **Einstellungsrückmeldung:** Der letzte Auftrag für Ladestrom, Lademodus,
+  Phasenwahl oder Zeitfenster. In den Entitätsdetails steht für jedes betroffene
+  Feld der Sollwert, der zuletzt zurückgelesene Istwert und das Ergebnis.
+  Eine Teilübernahme bestätigt nicht den gesamten Auftrag. Die Rückmeldung gilt
+  für gespeicherte Portalwerte, nicht für die physische Ausführung. Sie beginnt
+  nach einem Integrations-/HA-Neustart ohne vorherigen Auftrag neu.
+- **Zeitfensterprüfung:** Hinweise auf Überschneidungen aktiver Fenster,
+  unvollständige Daten und bei G2T-Zeitsteuerung fehlende Freigaben. Die Prüfung
+  ändert keine Zeiten, aktiviert keine Fenster und gibt keine zusätzlichen
+  Schreibzugriffe frei. Bei fehlgeschlagener Konfigurationsabfrage ist sie nicht
+  aktuell auswertbar.
+
+Eine Cloud-Umbenennung wird noch nicht als Aktion angeboten. Die neuen Sensoren
+können wie die übrigen Entitäten über ihre tatsächlichen HA-Entitätskennungen
+ausgelesen werden; eigene Umbenennungen der Entitäten werden im Dashboard berücksichtigt.
+
 ## Ladeeinstellung und Lademodus unterscheiden
 
 Die **Ladeeinstellung** legt fest, wer den Ladevorgang auslöst. Bei G2T sind das **Manuell**, **Zeitgesteuertes Aufladen** und **Plug and Play**. Die Auswahl erscheint nur, wenn das Portal sie unterstützt.

@@ -8,7 +8,13 @@ def serial(value):
 
 def parse_devices(documents):
     """Deduplicate nested/standalone chargers; never choose a first inverter."""
-    candidates, standalone, models, observed = {}, {}, {}, set()
+    candidates, standalone, models, names, observed = {}, {}, {}, {}, set()
+
+    def remember_name(box, sn):
+        if 'nickName' in box and isinstance(box['nickName'], str):
+            name = box['nickName'].strip()
+            if len(name) <= 128 and all(char.isprintable() for char in name):
+                names.setdefault(sn, set()).add(name or None)
     for document in documents:
         if not isinstance(document, dict):
             raise ValueError('invalid_devices')
@@ -29,6 +35,7 @@ def parse_devices(documents):
                 if not sn:
                     raise ValueError('invalid_devices')
                 observed.add(sn)
+                remember_name(box, sn)
                 candidates.setdefault(sn, set())
                 if inverter:
                     candidates[sn].add(inverter)
@@ -41,6 +48,7 @@ def parse_devices(documents):
             if not sn:
                 raise ValueError('invalid_devices')
             observed.add(sn)
+            remember_name(box, sn)
             if isinstance(box.get('model'), str):
                 models[sn] = box['model']
             # Standalone copies do not override a nested association.
@@ -51,6 +59,8 @@ def parse_devices(documents):
         nested = candidates.get(sn, set())
         options = sorted(nested or standalone.get(sn, set()))
         record = {'model': models.get(sn, 'AlphaESS Wallbox')}
+        if sn in names:
+            record['portal_name'] = next(iter(names[sn])) if len(names[sn]) == 1 else None
         if len(nested) == 1:
             found[sn] = {**record, 'system_serial': options[0]}
         else:
@@ -63,6 +73,9 @@ async def discover(api):
         params={'snTypes': 'residential,commercial'}, step='account site list', supplemental=True)
     if not isinstance(sites, list):
         raise ValueError('invalid_sites')
+    remember = getattr(getattr(api, 'history', None), 'add_private_context', None)
+    if remember:
+        remember(sites)
     documents, seen = [], set()
     for site in sites:
         site_id = site.get('id') if isinstance(site, dict) else None
@@ -75,6 +88,8 @@ async def discover(api):
                                     step='account site devices', supplemental=True)
         if not isinstance(reply, dict):
             raise ValueError('invalid_devices')
+        if remember:
+            remember(reply)
         documents.append(reply)
     result = parse_devices(documents)
     if api.history:

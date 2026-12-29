@@ -103,9 +103,18 @@ class AlphaESSWallboxCoordinator(DataUpdateCoordinator[dict[str, Any]]):
             history.record("bridge", event="selected_status", poll=poll,
                            source=data.get("wallbox_status_source"), status=status.get("status"),
                            power=status.get("power"), settings_read_ok=data.get("configuration_read_ok"))
+            if poll == 'full' and (feedback := getattr(self.api, 'settings_feedback', None)):
+                detail = {'result': feedback.state, 'fields': feedback.field_results()}
+                if detail['fields'] and detail != getattr(self, '_last_settings_field_result', None):
+                    self._last_settings_field_result = detail
+                    history.record('control', event='settings_field_read_back', **detail)
             if observer := getattr(self, "portal_observer", None):
                 try:
-                    observer.observe_wallbox(data, self.api)
+                    observer.observe_wallbox(data, self.api, poll_context={
+                        'poll': poll, 'live_error_count': self._live_refresh_errors,
+                        'live_scheduled_delay_seconds': self._live_scheduled_delay,
+                        'regular_poll_with_live_backoff_scheduled': poll == 'full' and self._live_refresh_errors > 0
+                            and (self._live_scheduled_delay or 0) > _G2T_LIVE_INTERVAL_SECONDS})
                 except Exception:
                     # Optional field research must never break status updates.
                     history.record("bridge", event="portal_field_observation_failed")

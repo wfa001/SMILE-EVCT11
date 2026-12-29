@@ -120,3 +120,32 @@ bewahrt Export 1 die ursprüngliche Ladung; Export 2 ergänzt den späteren Stan
 [Anleitung zum ZIP-Download](../diagnose.md#diagnose-zip-herunterladen) ·
 [App-Befunde](APP_API_FINDINGS.md) ·
 [Direkte Wallbox-Quellen](H5_WALLBOX_FINDINGS.md)
+
+## Zusatztests für Portalnamen, Einstellungen und Zeitfenster
+
+- [ ] **T15 – Portalname:** Den neuen Sensor **Name im AlphaESS-Portal** mit der
+  App vergleichen. Falls ohnehin ein Name in der App geändert wird: nach der
+  nächsten Geräteerkennung den Informationssensor prüfen. Lokaler HA-Gerätename,
+  Entitätskennungen und Verbindung sollen erhalten bleiben. Die Bridge selbst
+  sendet keinen Umbenennungsauftrag.
+- [ ] **T16 – Einstellungsrückmeldung:** Einen bereits unterstützten Sollwert
+  über die Bridge ändern und die neue **Einstellungsrückmeldung** öffnen. Soll,
+  Ist, Rücklesezeit und Gesamtzustand vergleichen; danach denselben Wert erneut
+  setzen. Erwartet: **Bereits im Portal gesetzt** ohne unnötigen Schreibaufruf.
+  Ein gemeldeter Portalwert ist kein Nachweis des tatsächlich fließenden Stroms.
+- [ ] **T17 – Einzelnes Zeitfenster deaktivieren:** Vorher Zeiten notieren,
+  ein bestehendes Fenster über die regulären Bedienelemente deaktivieren, App
+  und Bridge vergleichen und anschließend wieder aktivieren. Vorhandene Zeiten
+  sollen erhalten bleiben. Bei einer tatsächlich verkürzten/unbekannten
+  Antwortstruktur keine fehlenden Plätze erzwingen; ZIP und Uhrzeit sichern.
+- [ ] **T18 – Gezielte Beobachtungen während der normalen Ladung:** G1T und G2T
+  getrennt aufzeichnen. Nach regulärem Start, mindestens zehn Minuten Ladung,
+  Stopp und Abstecken die ZIP sichern. Für die Legacy-Sitzungsquelle oder einen
+  Firmware-Komponentenbezug reicht eine Bridge-ZIP allein gegebenenfalls nicht:
+  zusätzliche lesbare App-Antworten privat bereitstellen, soweit regulär
+  verfügbar. Keine unbekannten App-Befehle, Updates oder Störungen auslösen.
+
+Die ZIP enthält die begrenzten Vergleichsaufnahmen unter
+`pending_test_observations`. Abweichende App-/Bridge-Freigaben werden nur
+dokumentiert. Insbesondere wird dadurch weder G1T-Phasenschaltung noch eine
+weitere Start-/Stoppfreigabe produktiv aktiviert.

@@ -23,6 +23,16 @@ Abgrenzung zum API-Wörterbuch und die vollständige Herkunft sind unter
 [Gemeinsame APK-Gerätetabelle](INVERTER_FAULT_CONTEXT.md#gemeinsame-apk-ger%C3%A4tetabelle)
 und in [APP_DEVICE_CODES.json](APP_DEVICE_CODES.json) dokumentiert.
 
+**Produktive Informationsfunktionen und offene Tests:** Portalname als eigener
+Informationssensor, Einstellungsrückmeldung mit Feldvergleichen und eine reine
+Zeitfensterprüfung sind in der [Bedienungsanleitung](../bedienung.md) beschrieben.
+Cloud-Namensänderung, zusätzliche Start-/Stoppzustände, Firmwareziele und
+Schreibzugriffe auf unvollständige Zeitfenster bleiben ungeprüft und unverändert
+gesperrt. Die [erweiterte Diagnose](../diagnose.md#vorbereitung-offener-funktionstests)
+hält dafür begrenzte Beobachtungen vorhandener Antworten fest, einschließlich
+Energiekandidaten und Abfrage-/Live-Wiederholungsmetadaten. Sie führt keine alten
+App-Anmeldungen, unbekannten Aufrufe oder Firmware-Scans aus.
+
 ## Zusätzliche Einstellungen und Befehle
 
 | Befund | Beleg / genaue Abgrenzung | Umsetzung in der Bridge |

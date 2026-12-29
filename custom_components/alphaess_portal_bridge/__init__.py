@@ -156,6 +156,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             co = AlphaESSWallboxCoordinator(hass, api,
                 update_interval_seconds=entry.options.get(CONF_UPDATE_INTERVAL, DEFAULT_UPDATE_INTERVAL_SECONDS))
             co.identity_prefix = binding['identity']
+            co.portal_name = binding.get('portal_name')
+            co.portal_name_observed = 'portal_name' in binding
             co.device_name = ("AlphaESS Wallbox" if binding['identity'] != sn
                               else f"AlphaESS Wallbox {sn[-6:]}")
             boxes[sn] = co
@@ -202,8 +204,19 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
                     if sn in new:
                         new[sn]['missing'] = True
                 if new != entry.data.get('wallboxes'):
+                    # Portal nicknames are metadata, not a new device identity.
+                    old = entry.data.get('wallboxes', {})
+                    structural = lambda rows: {sn: {key: value for key, value in row.items()
+                        if key != 'portal_name'} for sn, row in rows.items()}
+                    assignment_changed = structural(new) != structural(old)
                     hass.config_entries.async_update_entry(entry, data={**entry.data, 'wallboxes': new})
-                    await hass.config_entries.async_reload(entry.entry_id)
+                    if assignment_changed:
+                        await hass.config_entries.async_reload(entry.entry_id)
+                    else:
+                        for sn, co in boxes.items():
+                            co.portal_name = new[sn].get('portal_name')
+                            co.portal_name_observed = 'portal_name' in new[sn]
+                            co.async_update_listeners()
                 if result['ambiguous']:
                     persistent_notification.async_create(hass,
                         "AlphaESS: Zuordnung unklar. Bitte neu konfigurieren.",
