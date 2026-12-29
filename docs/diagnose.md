@@ -144,6 +144,39 @@ Einstellungen und sieben Kalendertage Energie je bekannter Wallbox untersucht.
 Das ergänzt den möglichen Anlagen-Gesamtwert, ohne Energiesensoren auf eine noch
 unbestätigte Quelle umzustellen. Ein Firmware-Scan oder Update wird nicht ausgelöst.
 
+### Vorbereitung offener Funktionstests
+
+`portal-beobachtungen.json` enthält zusätzlich `pending_test_observations`, je
+Wallbox mit Empfangszeit und `observation`. Bei unverändertem Zustand entsteht
+höchstens eine Vergleichsaufnahme pro Minute; Status-, Quellen- oder
+Konfigurationslesewechsel werden zusätzlich erfasst. Auch bei fehlgeschlagener
+Konfiguration können vorhandene Statuswerte beobachtet werden, ausdrücklich mit
+`configuration_read_ok: false`, ohne das letzte gültige Feldschema zu löschen.
+
+- **Energie:** Tatsächlich vorhandene Sitzungs-/Tageskandidaten aus System und
+  ausgewählter Statusantwort. Fehlend, `null`, echte Null, negative und ungültige
+  Werte sind getrennt. Systemfelder wie `ev1_chgenergy_real` werden keiner Wallbox
+  ohne Nachweis zugeordnet und ändern keinen produktiven Energiesensor.
+- **Statuszeit:** `statusTs` bleibt getrennt vom Empfangszeitpunkt. Für naive
+  Zeitangaben wird keine Zeitzone angenommen; numerische Angaben erhalten ohne
+  Einheitenbeleg keine automatische Datumsinterpretation.
+- **Bedienregeln:** Unterschiede zwischen den aktuellen App-Regeln und den
+  bestehenden Bridge-Freigaben werden nur verglichen. Daraus werden keine
+  zusätzlichen Start-/Stoppbefehle freigeschaltet.
+- **Zeitfenster und Abfragen:** Empfangene/erwartete Anzahl, aktive Fenster,
+  Konflikte und Live-Wiederholungsmetadaten helfen bei der nächsten Auswertung.
+  Vorhandene Schutzprüfungen für unvollständige Listen bleiben bestehen.
+- **Offene Quellen:** Legacy-Sitzungsenergie, Cloud-Umbenennung, EV1–EV4-Firmware
+  und Teilstrukturen bleiben ausdrücklich als ungeprüfte Tests gekennzeichnet.
+  Eine Bridge-ZIP kann keine Antworten eines nicht abgefragten App-Endpunkts
+  ersetzen. Dafür kann zusätzlich ein regulärer App-Mitschnitt erforderlich sein.
+
+Der Kontrollverlauf enthält bei geänderten Ergebnissen `settings_field_read_back`
+mit den Soll-/Istvergleichen des letzten Einstellungsauftrags. Solche Werte
+bleiben der erweiterten Diagnose vorbehalten. Die normale HA-Diagnose enthält
+weiterhin keine benutzerdefinierten Namen oder Soll-/Ist-Zeitwerte. Portalnamen
+werden auch in bekannten begleitenden Freitexten bereinigt bzw. pseudonymisiert.
+
 Für neue G1T-/G2T-Vergleiche möglichst mindestens zehn Minuten einer laufenden
 Ladung sowie Einstecken, Start und Stopp aufzeichnen. Unbekannte API-Felder bleiben
 in den bereinigten Antworten erhalten. Ein empfangenes Fähigkeitsflag allein

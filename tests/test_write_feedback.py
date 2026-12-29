@@ -85,6 +85,30 @@ class FeedbackTests(unittest.TestCase):
         self.feedback.observe(box, self.feedback.revision)
         self.assertEqual(self.feedback.state, 'Im Portal bestätigt')
 
+    def test_partial_readback_exposes_each_field_without_confirming_the_whole_transaction(self):
+        ticket = self.feedback.begin({('g2T', 'chargeCurrent'): (12, 'Ladestrom'),
+                                      ('g2T', 'smartMode'): (False, 'Smart Mode')})
+        self.feedback.accepted(ticket)
+        self.feedback.observe({'g2T': {'chargeCurrent': 12, 'smartMode': True}}, self.feedback.revision)
+        self.assertEqual(self.feedback.state, 'Bestätigung ausstehend')
+        fields = self.feedback.field_results()
+        self.assertEqual(fields[0], {'Einstellung': 'Ladestrom', 'Soll': 12, 'Ist': 12, 'Im Portal bestätigt': True})
+        self.assertEqual(fields[1]['Im Portal bestätigt'], False)
+        self.feedback.observe({'g2T': {'chargeCurrent': 'PRIVATE-TEXT', 'smartMode': False}}, self.feedback.revision)
+        self.assertIsNone(self.feedback.field_results()[0]['Ist'])
+        self.assertNotIn('PRIVATE-TEXT', str(self.feedback.field_results()))
+
+    def test_new_request_resets_actuals_and_old_revision_cannot_fill_details(self):
+        revision = self.accept()
+        self.feedback.observe({'g2T': {'chargeCurrent': 10}}, revision)
+        ticket = self.feedback.begin(self.targets)
+        self.feedback.accepted(ticket)
+        self.feedback.observe({'g2T': {'chargeCurrent': 11}}, revision)
+        self.assertIsNone(self.feedback.field_results()[0]['Ist'])
+        self.assertIsNone(self.feedback.field_results()[0]['Im Portal bestätigt'])
+        self.feedback.unchanged(self.targets)
+        self.assertTrue(self.feedback.field_results()[0]['Im Portal bestätigt'])
+
     def test_only_requested_whitelisted_fields_are_retained_or_exposed(self):
         wallbox = {'sn': 'PRIVATE', 'token': 'SECRET', 'houseHoldCurrent': 40,
                    'g1T': {'chargeMode': 2, 'timePeriods': [{}, {'startTime': '05:17'}]}}

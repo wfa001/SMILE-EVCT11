@@ -24,6 +24,7 @@ from .discovery import coordinators
 from .const import DOMAIN
 from .coordinator import AlphaESSWallboxCoordinator
 from .wallbox_diagnosis import coordinator_diagnosis
+from .schedule import schedule_analysis
 from .entity import (
     G1_MODES,
     G2_MODES,
@@ -70,6 +71,9 @@ async def async_setup_entry(
             AlphaESSWallboxStatusSensor(coordinator, entry),
             AlphaESSBridgeConnectionSensor(coordinator, entry),
             AlphaESSChargeCommandSensor(coordinator, entry),
+            AlphaESSSettingsFeedbackSensor(coordinator, entry),
+            AlphaESSPortalNameSensor(coordinator, entry),
+            AlphaESSScheduleDiagnosisSensor(coordinator, entry),
             AlphaESSWallboxDiagnosisSensor(coordinator, entry),
             AlphaESSInverterDiagnosisSensor(coordinator, entry),
             AlphaESSWallboxPowerSensor(coordinator, entry),
@@ -165,6 +169,81 @@ class AlphaESSBridgeConnectionSensor(AlphaESSWallboxEntity, SensorEntity):
             "Letzter API-Fehler": coordinator._last_api_error,
             "Live-Endpunkt unterstützt": coordinator._live_status_supported,
         }
+
+
+class AlphaESSSettingsFeedbackSensor(AlphaESSWallboxEntity, SensorEntity):
+    """Last settings transaction, independent of the portal connection state."""
+
+    _attr_name = 'Einstellungsrückmeldung'
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = 'mdi:message-check-outline'
+
+    def __init__(self, coordinator, entry):
+        super().__init__(coordinator, entry, 'settings_feedback')
+
+    @property
+    def available(self):
+        return True
+
+    @property
+    def native_value(self):
+        return self.coordinator.api.settings_feedback.state
+
+    @property
+    def extra_state_attributes(self):
+        feedback = self.coordinator.api.settings_feedback
+        return {**feedback.attributes(), 'Werteprüfung': feedback.field_results(),
+                'Hinweis': 'Rücklesung im Portal; keine Bestätigung der physischen Ausführung.'}
+
+
+class AlphaESSPortalNameSensor(AlphaESSWallboxEntity, SensorEntity):
+    """Cloud nickname as information; never rename HA devices automatically."""
+
+    _attr_name = 'Name im AlphaESS-Portal'
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = 'mdi:label-outline'
+
+    def __init__(self, coordinator, entry):
+        super().__init__(coordinator, entry, 'portal_name')
+
+    @property
+    def native_value(self):
+        value = (getattr(self.coordinator, 'portal_name', None)
+                 if getattr(self.coordinator, 'portal_name_observed', hasattr(self.coordinator, 'portal_name'))
+                 else self.wallbox.get('nickName'))
+        if isinstance(value, str) and 0 < len(value.strip()) <= 128 and all(c.isprintable() for c in value):
+            return value.strip()
+        return None
+
+
+class AlphaESSScheduleDiagnosisSensor(AlphaESSWallboxEntity, SensorEntity):
+    """Warn about the stored schedule without changing times or write guards."""
+
+    _attr_name = 'Zeitfensterprüfung'
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = 'mdi:calendar-check-outline'
+
+    def __init__(self, coordinator, entry):
+        super().__init__(coordinator, entry, 'schedule_diagnosis')
+
+    @property
+    def _evaluation(self):
+        if (self.coordinator.data or {}).get('configuration_read_ok') is False:
+            return schedule_analysis(None, None)
+        return schedule_analysis(self.settings_generation, self.settings)
+
+    @property
+    def native_value(self):
+        return self._evaluation['summary']
+
+    @property
+    def extra_state_attributes(self):
+        result = self._evaluation
+        return {'Empfangene Zeitfenster': result['received_count'],
+                'Aktive Zeitfenster (empfangen)': result['active_count'],
+                'Überschneidende Fenster': result['overlaps'],
+                'Unvollständige Struktur': result['partial_schema'],
+                'Hinweis': 'Prüfung der gespeicherten Zeiten; keine automatische Änderung oder Ausführungsbestätigung.'}
 
 
 class AlphaESSWallboxDiagnosisSensor(AlphaESSWallboxEntity, SensorEntity):

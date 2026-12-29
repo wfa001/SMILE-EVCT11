@@ -8,6 +8,7 @@ import re
 import time
 
 from .device_fault_codes import describe_site_fault, device_code_candidate, SITE_FAULT_SOURCE
+from .research_diagnostics import research_observation
 
 SAMPLE_INTERVAL_SECONDS = 300
 _MAX_SITES = 4
@@ -174,6 +175,8 @@ class PortalObservations:
         self._wallboxes = {}
         self._sample = {"result": "not_sampled"}
         self._on_change = on_change
+        self._research = {}
+        self._research_last = {}
 
     def stop(self):
         self._stopped = True
@@ -181,8 +184,9 @@ class PortalObservations:
             self._running.cancel()
 
     def snapshot(self):
-        return copy.deepcopy({"revision": 4, "sampling_interval_seconds": SAMPLE_INTERVAL_SECONDS,
+        return copy.deepcopy({"revision": 5, "sampling_interval_seconds": SAMPLE_INTERVAL_SECONDS,
                               "optional_reads": self._sample, "wallboxes": self._wallboxes,
+                              "pending_test_observations": self._research,
                               "legacy_app_sources": "not_probed_session_not_verified",
                               "firmware_sources": "generic_service_found_wallbox_target_not_verified_not_probed",
                               "wallbox_reset": "not_verified_no_control_exposed"})
@@ -194,15 +198,28 @@ class PortalObservations:
         return inverter_fault_context(sample, wallbox_sn, inverter_sn,
             enabled=self.api.history.enabled, stopped=self._stopped)
 
-    def observe_wallbox(self, data, api):
+    def observe_wallbox(self, data, api, *, poll_context=None):
         history = self.api.history
-        if self._stopped or not history.enabled or not data.get("configuration_read_ok", True):
-            return
-        if not isinstance(data.get("configuration"), (dict, list)) or not data["configuration"]:
+        if self._stopped or not history.enabled:
             return
         sn = data.get("wallbox_serial")
-        wallbox = api._find_wallbox_data(data.get("configuration"), sn)
-        if not sn or not wallbox:
+        if not sn:
+            return
+        configuration = data.get('configuration')
+        wallbox = api._find_wallbox_data(configuration, sn) if isinstance(configuration, (dict, list)) else {}
+        wallbox = wallbox or {}
+        status = data.get('wallbox_status')
+        state = status.get('status') if isinstance(status, dict) else None
+        signature = (state, data.get('configuration_read_ok', True), data.get('wallbox_status_source'))
+        previous_time, previous_state = self._research_last.get(sn, (float('-inf'), None))
+        if self._clock() - previous_time >= 60 or signature != previous_state:
+            research = research_observation(wallbox, data.get('system'), status,
+                source=data.get('wallbox_status_source'), configuration_ok=bool(wallbox) and data.get('configuration_read_ok', True),
+                poll_context=poll_context)
+            self._research[sn] = {'observed_at': _stamp(), 'observation': research}
+            self._research_last[sn] = (self._clock(), signature)
+            history.record('bridge', event='pending_test_observation', wallbox_serial=sn, observation=research)
+        if not wallbox or not data.get('configuration_read_ok', True):
             return
         observation = wallbox_observation(wallbox, data.get("system"), data.get("wallbox_status"),
                                          status_source=data.get("wallbox_status_source"))

@@ -62,10 +62,12 @@ class ObservationTests(unittest.TestCase):
         data = {'wallbox_serial': 'BOX-A', 'configuration': {'g1T': {'enable': True, 'newField': 3}}}
         observer.observe_wallbox(data, api)
         observer.observe_wallbox(copy.deepcopy(data), api)
-        self.assertEqual(api.history.record.call_count, 1)
+        self.assertEqual(sum(call.kwargs.get('event') == 'portal_field_observation'
+                             for call in api.history.record.call_args_list), 1)
         failed = {**data, 'configuration': {}, 'configuration_read_ok': False}
         observer.observe_wallbox(failed, api)
-        self.assertEqual(api.history.record.call_count, 1)
+        self.assertEqual(sum(call.kwargs.get('event') == 'portal_field_observation'
+                             for call in api.history.record.call_args_list), 1)
         data['configuration']['g1T'] = {'enable': False, 'futureMetric': 0}
         observer.observe_wallbox(data, api)
         event = api.history.record.call_args.kwargs
@@ -465,6 +467,19 @@ class ObservationPrivacyTests(unittest.IsolatedAsyncioTestCase):
             event = observations['optional_reads']['sites'][0]['fault_history'][0]
             self.assertEqual(event['fault']['errorCode'], '200018')
             self.assertEqual(event['detail']['response']['futureFaultMetric'], [0, None])
+
+    async def test_portal_name_and_research_observations_remain_private_in_the_archive(self):
+        history = self.history()
+        payload = {'portal_name': 'Private Carport', 'message': 'Private Carport: offline',
+                   'pending_test_observations': {'PRIVATE-CHARGER': {'observation': {
+                       'energy_candidates': [{'field': 'chargingAmount', 'state': 'received', 'value': 0}],
+                       'pending_tests': {'portal_rename': 'write_readback_not_verified_no_write_exposed'}}}}}
+        history.add_identifier('PRIVATE-CHARGER')
+        with await history.async_export({'portal_observations': payload}, {}) as output, ZipFile(output) as archive:
+            raw = b'\n'.join(archive.read(name) for name in archive.namelist())
+            self.assertNotIn(b'Private Carport', raw)
+            self.assertNotIn(b'PRIVATE-CHARGER', raw)
+            self.assertIn(b'write_readback_not_verified_no_write_exposed', raw)
 
     async def test_legacy_rows_are_scrubbed_and_model_names_remain_usable(self):
         history = self.history()
