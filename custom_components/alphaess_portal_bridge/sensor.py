@@ -293,7 +293,8 @@ class AlphaESSInverterDiagnosisSensor(AlphaESSWallboxEntity, SensorEntity):
         return True
 
     @property
-    def _context(self):
+    def _inverter_diagnosis_context(self):
+        # Entity._context is reserved for Home Assistant's state-change Context.
         observer = getattr(self.coordinator, 'portal_observer', None)
         if observer is None:
             return {'summary': 'Noch nicht abgefragt', 'fresh': False, 'count': None,
@@ -304,11 +305,11 @@ class AlphaESSInverterDiagnosisSensor(AlphaESSWallboxEntity, SensorEntity):
 
     @property
     def native_value(self):
-        return self._context['summary']
+        return self._inverter_diagnosis_context['summary']
 
     @property
     def extra_state_attributes(self):
-        context = self._context
+        context = self._inverter_diagnosis_context
         return {'Aktuell auswertbar': context['fresh'],
                 'Anzahl Meldungen in letzter Portalabfrage': context['count'],
                 'Letzte erfolgreiche Fehlerabfrage': context['observed_at'],

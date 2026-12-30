@@ -36,6 +36,27 @@ def read(document, **kwargs):
     return context(document, 'BOX-A', 'INV-A', now=NOW, **kwargs)
 
 
+def load_inverter_diagnosis_sensor():
+    source = ast.parse((ROOT / 'sensor.py').read_text())
+    cls = next(node for node in source.body if isinstance(node, ast.ClassDef)
+               and node.name == 'AlphaESSInverterDiagnosisSensor')
+
+    class Base:
+        # Home Assistant Entity owns _context and assigns Context objects here.
+        _context = None
+
+        def __init__(self, co, entry, key):
+            self.coordinator, self.key = co, key
+
+        def async_set_context(self, context):
+            self._context = context
+
+    ns = {'AlphaESSWallboxEntity': Base, 'SensorEntity': type('SensorEntity', (), {}),
+          'EntityCategory': SimpleNamespace(DIAGNOSTIC='diagnostic')}
+    exec(compile(ast.Module(body=[cls], type_ignores=[]), str(ROOT / 'sensor.py'), 'exec'), ns)
+    return ns['AlphaESSInverterDiagnosisSensor']
+
+
 class FaultContextTests(unittest.TestCase):
     def test_six_confirmed_pairs_keep_their_sources_and_originals(self):
         result = read(sample())
@@ -131,17 +152,8 @@ class FaultContextTests(unittest.TestCase):
         self.assertNotIn('PRIVATE', str(summarize(co)))
 
     def test_entity_stays_available_but_never_promotes_old_faults_to_current(self):
-        source = ast.parse((ROOT / 'sensor.py').read_text())
-        cls = next(node for node in source.body if isinstance(node, ast.ClassDef)
-                   and node.name == 'AlphaESSInverterDiagnosisSensor')
-        class Base:
-            def __init__(self, co, entry, key):
-                self.coordinator, self.key = co, key
-        ns = {'AlphaESSWallboxEntity': Base, 'SensorEntity': type('SensorEntity', (), {}),
-              'EntityCategory': SimpleNamespace(DIAGNOSTIC='diagnostic')}
-        exec(compile(ast.Module(body=[cls], type_ignores=[]), str(ROOT / 'sensor.py'), 'exec'), ns)
         co = SimpleNamespace(api=SimpleNamespace(_wallbox_serial='BOX-A', _system_serial='INV-A'))
-        sensor = ns['AlphaESSInverterDiagnosisSensor'](co, None)
+        sensor = load_inverter_diagnosis_sensor()(co, None)
         self.assertTrue(sensor.available)
         self.assertEqual(sensor.key, 'inverter_diagnosis')
         self.assertEqual(sensor.native_value, 'Noch nicht abgefragt')
@@ -152,6 +164,24 @@ class FaultContextTests(unittest.TestCase):
         self.assertFalse(attrs['Aktuell auswertbar'])
         self.assertIsNone(attrs['Anzahl Meldungen in letzter Portalabfrage'])
         self.assertEqual(len(attrs['Zuletzt beobachtete Meldungen']), 6)
+
+    def test_entity_preserves_home_assistants_state_context(self):
+        co = SimpleNamespace(api=SimpleNamespace(_wallbox_serial='BOX-A', _system_serial='INV-A'))
+        sensor = load_inverter_diagnosis_sensor()(co, None)
+        self.assertIsNone(sensor._context)
+        ha_context = SimpleNamespace(id='synthetic-state', parent_id=None, user_id=None)
+        sensor.async_set_context(ha_context)
+        self.assertIs(sensor._context, ha_context)
+        self.assertEqual(sensor.native_value, 'Noch nicht abgefragt')
+        co.portal_observer = SimpleNamespace(inverter_context=lambda box, inv: read(sample()))
+        self.assertEqual(sensor.extra_state_attributes['Anzahl Meldungen in letzter Portalabfrage'], 6)
+        self.assertIs(sensor._context, ha_context)
+        self.assertIsNone(sensor._context.parent_id)
+        self.assertIsNone(sensor._context.user_id)
+        # HA may clear its state context before writing a new state.
+        sensor._context = None
+        self.assertIsNone(sensor._context)
+        self.assertEqual(sensor.extra_state_attributes['Anzahl Meldungen in letzter Portalabfrage'], 6)
 
     def test_dashboard_resolves_renamed_entity_and_keeps_wallbox_diagnosis_separate(self):
         resolved = adapter_namespace()['resolve_entities'](
