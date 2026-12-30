@@ -8,6 +8,7 @@
 | --- | --- |
 | Nach dem Update erscheint die Integration nicht | Home Assistant vollständig neu starten. Bei manueller Installation den Pfad `custom_components/alphaess_portal_bridge` kontrollieren. |
 | Dashboard fehlt | Die Option **Wallbox-Bridge-Dashboard anzeigen** prüfen; gegebenenfalls Browseransicht neu laden. Die Integration kann unabhängig vom Dashboard funktionieren. |
+| Home Assistant bleibt mit 0.6.1.5 bei „Wird geladen …“ hängen; Protokoll meldet `dict` ohne `parent_id` oder `user_id` | Die Wechselrichter-Diagnose kann den internen Zustandskontext von Home Assistant überschreiben. Auf eine korrigierte Bridge-Version aktualisieren und Home Assistant neu starten. Vorübergehend im abgesicherten Modus starten und die Entität **Wechselrichter-Diagnose** für jede betroffene Wallbox deaktivieren; anschließend normal neu starten. Nach dem Hotfix kann sie wieder aktiviert werden. |
 | Aufmerksamkeit erforderlich / Anmeldung abgelehnt | Die erneute Authentifizierung des vorhandenen Eintrags öffnen. Eine AlphaESS-Sperrfrist zuvor abwarten. Nicht löschen und laufend neu einrichten. |
 | Nach Wechselrichtertausch keine Verbindung | Ab 0.6.1.3 die automatische Geräteerkennung verwenden. Bei bereits pausierter Anmeldung einmal die Zugangsdaten erneut bestätigen. [Vorgehen](installation.md#nach-einem-wechselrichtertausch). |
 | Start/Stopp fehlen oder sind unavailable | Bei G2T **Manuell**, Fahrzeuganschluss, Ladestatus und Portal-Verbindung prüfen. Der Button-Zustand allein ist keine Ladebestätigung. |

@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Kritischer Hotfix für 0.6.1.5: Die Wechselrichter-Diagnose überschreibt nicht mehr den internen Entitätskontext von Home Assistant. Verhindert `AttributeError` bei Zustandsupdates und WebSocket-Übertragung, der das Laden von Browser und Companion App blockieren konnte. Entitätskennung, Diagnoseinhalt und Steuerfunktionen bleiben unverändert.
+
 - Neue Informationssensoren „Name im AlphaESS-Portal“, „Einstellungsrückmeldung“ und „Zeitfensterprüfung“ im Dashboard. Portalnamensänderungen aktualisieren nur Metadaten; HA-Gerätenamen und Identitäten bleiben erhalten und die Integration wird dafür nicht neu geladen.
 - Einstellungsaufträge zeigen auf Wunsch Soll-/Istwerte und das Rückleseergebnis je Feld, einschließlich Teilübernahmen. Der Gesamtauftrag wird weiterhin erst nach vollständiger passender Portal-Rücklesung bestätigt.
 - Zeitfensterprüfung weist auf aktive Überschneidungen, G2T-Zeitsteuerung ohne Freigabe und unvollständige Strukturen hin, ohne Zeiten oder Schreibfreigaben zu verändern.
