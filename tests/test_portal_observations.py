@@ -21,6 +21,38 @@ Observer = O['PortalObservations']
 
 
 class ObservationTests(unittest.TestCase):
+    def test_short_external_setting_changes_are_sampled_without_extra_gets(self):
+        now = [0]
+        api = SimpleNamespace(history=SimpleNamespace(enabled=True, record=Mock()),
+                              _find_wallbox_data=lambda document, sn: document)
+        observer = Observer(api, lambda: {}, clock=lambda: now[0])
+        settings = {'chargeStrategy': 1, 'obcPhase': 3,
+                    'timePeriods': [{'isEnable': True, 'startTime': f'{i:02}:00',
+                                     'endTime': f'{i+1:02}:00'} for i in range(3)]}
+        data = {'wallbox_serial': 'BOX', 'configuration': {'g2T': settings},
+                'wallbox_status': {'status': 'ChargingStopped'}, 'wallbox_status_source': 'real_status'}
+        for index, value in ((None, None), (2, False), (0, False), (0, True), (2, True)):
+            if index is not None:
+                settings['timePeriods'][index]['isEnable'] = value
+            observer.observe_wallbox(data, api)
+            now[0] += 5
+        observations = [c.kwargs['observation'] for c in api.history.record.call_args_list
+                        if c.kwargs.get('event') == 'pending_test_observation']
+        self.assertEqual([o['schedule']['active_count'] for o in observations], [3, 2, 1, 2, 3])
+        observer.observe_wallbox(data, api)
+        self.assertEqual(sum(c.kwargs.get('event') == 'pending_test_observation'
+                             for c in api.history.record.call_args_list), 5)
+        settings['obcPhase'] = 1
+        observer.observe_wallbox(data, api)
+        settings['chargeStrategy'] = 2
+        observer.observe_wallbox(data, api)
+        self.assertEqual(sum(c.kwargs.get('event') == 'pending_test_observation'
+                             for c in api.history.record.call_args_list), 7)
+        settings['timePeriods'][0]['startTime'] = '00:10'
+        observer.observe_wallbox(data, api)
+        self.assertEqual(sum(c.kwargs.get('event') == 'pending_test_observation'
+                             for c in api.history.record.call_args_list), 8)
+
     def test_hidden_flags_are_evidence_not_new_write_permissions(self):
         box = {'g1T': {'obcPhase': 3, 'timePeriods': [], 'enableObcSet': True},
                'powerShare': {'availability': 'HIDDEN_NOT_SUPPORTED', 'canEditEnabled': False,

@@ -45,6 +45,7 @@ ENTITY_DOMAINS = {
     **{key: "number" for key in ("custom_charge_current", "household_current")},
     **{key: "switch" for key in ("smart_mode", "installer_control_allowed", "gun_line_self_lock_enabled")},
     **{key: "button" for key in ("start", "stop")},
+    'portal_name_edit': 'text',
 }
 for _index in range(1, 4):
     for _suffix, _domain in (("start", "time"), ("end", "time"), ("enabled", "switch"),

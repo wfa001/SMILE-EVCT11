@@ -210,12 +210,35 @@ class PortalObservations:
         wallbox = wallbox or {}
         status = data.get('wallbox_status')
         state = status.get('status') if isinstance(status, dict) else None
-        signature = (state, data.get('configuration_read_ok', True), data.get('wallbox_status_source'))
+        profile = next((p for p in ('g2T', 'g1T') if isinstance(wallbox.get(p), dict)), None)
+        settings = wallbox.get(profile, {})
+        # Record short external setting changes even when status/schema stay
+        # identical. Use only a bounded whitelist; never arbitrary names/IDs.
+        scalar = lambda value: value if type(value) in (bool, int, float) else None
+        clock_value = lambda value: value if isinstance(value, str) and re.fullmatch(r'\d{2}:\d{2}', value) else None
+        periods = settings.get('timePeriods')
+        setting_signature = (
+            scalar(settings.get('chargeStrategy')), scalar(settings.get('obcPhase')),
+            scalar(settings.get('chargeMode')), scalar(settings.get('chargeCurrent')),
+            tuple(tuple(scalar(period.get(key)) for key in ('isEnable', 'chargeMode', 'chargeCurrent'))
+                  + tuple(clock_value(period.get(key)) for key in ('startTime', 'endTime'))
+                  for period in periods[:3] if isinstance(period, dict))
+            if isinstance(periods, list) else None,
+        )
+        signature = (state, data.get('configuration_read_ok', True),
+                     data.get('wallbox_status_source'), setting_signature)
         previous_time, previous_state = self._research_last.get(sn, (float('-inf'), None))
         if self._clock() - previous_time >= 60 or signature != previous_state:
             research = research_observation(wallbox, data.get('system'), status,
                 source=data.get('wallbox_status_source'), configuration_ok=bool(wallbox) and data.get('configuration_read_ok', True),
                 poll_context=poll_context)
+            name_result = getattr(api, 'portal_name_result', {})
+            if name_result.get('verified') is True:
+                research['pending_tests']['portal_rename'] = (
+                    'explicit_write_and_readback_verified' if name_result.get('accepted') is True
+                    else 'readback_matches_no_write_needed')
+            elif name_result.get('accepted') is True:
+                research['pending_tests']['portal_rename'] = 'write_accepted_readback_not_confirmed'
             self._research[sn] = {'observed_at': _stamp(), 'observation': research}
             self._research_last[sn] = (self._clock(), signature)
             history.record('bridge', event='pending_test_observation', wallbox_serial=sn, observation=research)

@@ -150,7 +150,10 @@ unbestätigte Quelle umzustellen. Ein Firmware-Scan oder Update wird nicht ausge
 `portal-beobachtungen.json` enthält zusätzlich `pending_test_observations`, je
 Wallbox mit Empfangszeit und `observation`. Bei unverändertem Zustand entsteht
 höchstens eine Vergleichsaufnahme pro Minute; Status-, Quellen- oder
-Konfigurationslesewechsel werden zusätzlich erfasst. Auch bei fehlgeschlagener
+Konfigurationslesewechsel werden zusätzlich erfasst. Änderungen an Freigaben,
+Zeiten, Modus und Strom der vorhandenen Zeitfenster sowie Ladeeinstellung und
+Phasenwahl lösen ebenfalls eine Aufnahme aus. Dafür werden keine zusätzlichen
+API-Abfragen gesendet. Auch bei fehlgeschlagener
 Konfiguration können vorhandene Statuswerte beobachtet werden, ausdrücklich mit
 `configuration_read_ok: false`, ohne das letzte gültige Feldschema zu löschen.
 
@@ -167,7 +170,11 @@ Konfiguration können vorhandene Statuswerte beobachtet werden, ausdrücklich mi
 - **Zeitfenster und Abfragen:** Empfangene/erwartete Anzahl, aktive Fenster,
   Konflikte und Live-Wiederholungsmetadaten helfen bei der nächsten Auswertung.
   Vorhandene Schutzprüfungen für unvollständige Listen bleiben bestehen.
-- **Offene Quellen:** Legacy-Sitzungsenergie, Cloud-Umbenennung, EV1–EV4-Firmware
+- **Portalname:** Ausdrückliche Umbenennungsaufträge und ihr Rückleseergebnis
+  stehen als `portal_name_feedback` im Kontrollverlauf. Namen werden
+  pseudonymisiert, auch wenn sie in einer Fehlermeldung wiederholt werden.
+  HTTP-Annahme allein bestätigt den neuen Namen nicht.
+- **Offene Quellen:** Legacy-Sitzungsenergie, EV1–EV4-Firmware
   und Teilstrukturen bleiben ausdrücklich als ungeprüfte Tests gekennzeichnet.
   Eine Bridge-ZIP kann keine Antworten eines nicht abgefragten App-Endpunkts
   ersetzen. Dafür kann zusätzlich ein regulärer App-Mitschnitt erforderlich sein.

@@ -36,8 +36,18 @@ Unter **Einstellungen** ergänzt die Bridge drei Informationssensoren:
   Schreibzugriffe frei. Bei fehlgeschlagener Konfigurationsabfrage ist sie nicht
   aktuell auswertbar.
 
-Eine Cloud-Umbenennung wird noch nicht als Aktion angeboten. Die neuen Sensoren
-können wie die übrigen Entitäten über ihre tatsächlichen HA-Entitätskennungen
+Das Eingabefeld **Portalname ändern** steht unter **Einstellungen** im Bridge-Dashboard
+und als Textentität auf der Geräteseite bereit. Es ändert ausdrücklich den gemeinsamen
+Namen in AlphaESS-App und Webportal. Zulässig sind 1 bis 32 Zeichen. Die Bridge prüft
+zuerst die Wallboxzuordnung und liest den Namen nach dem Schreiben erneut zurück.
+Erst eine passende Antwort bestätigt die Änderung. Bei einer unklaren Übertragung
+wird der Schreibauftrag nicht automatisch wiederholt; den tatsächlichen Portalnamen
+prüfen. Die Attribute des Eingabefelds zeigen Annahme und Rückleseergebnis getrennt.
+Lokale HA-Gerätenamen, Seriennummern und bestehende Entitäts-IDs bleiben erhalten.
+Der Schreib-/Rückleseweg ist im Code getestet; ein eigener Praxistest an G1T und G2T
+bleibt erforderlich.
+
+Die Informationssensoren können über ihre tatsächlichen HA-Entitätskennungen
 ausgelesen werden; eigene Umbenennungen der Entitäten werden im Dashboard berücksichtigt.
 
 ## Ladeeinstellung und Lademodus unterscheiden
@@ -102,6 +112,11 @@ G1T liefert nach den vorliegenden API-Daten keine Sitzungsenergie. Die beiden Si
 
 Die Entitätskennung der aktuellen Ladung bleibt erhalten; ein individuell vergebener Name kann weiterhin die alte Bezeichnung zeigen. Die Änderung der Bedeutung kann bestehende Automationen betreffen, die den bisherigen Sitzungswert nach Ladeende verwendeten: dafür „Letzte Ladung“ verwenden. Ein explizit ungültiger schneller Zähler wird nicht durch einen anderen Wert verdeckt. „Letzte Ladung“ behält bei einem schnellen Zählerreset dessen letzten positiven Wert; ein älterer niedriger Zwischenstand überschreibt ihn nicht. Höhere Abschlusswerte werden nachgeliefert übernommen, sofern sie nicht dem gespeicherten Wert vor Ladebeginn entsprechen. Ohne eindeutige Sitzungskennung bleibt die Zuordnung konservativ; kurze Unterbrechungen gelten nicht als sicherer Nachweis einer abgeschlossenen Stecksitzung.
 
+Bei `InsufficientPower` und einem weiterlaufenden positiven schnellen Zähler bleibt
+die bisherige letzte Ladung erhalten, etwa während einer kurzen G2T-Phasenpause.
+Ein neuerer gültiger positiver Zähler in der ersten Antwort nach `Charging` wird
+noch berücksichtigt. Diese abgeleitete Energieanzeige glättet den Rohstatus nicht.
+
 Ladeberichte können stark verzögert erscheinen. Sie ersetzen keinen aktuellen Live-Energiezähler. Die früheren zusätzlichen Berichtssensoren gehören nicht mehr zur aktuellen Bedienoberfläche.
 
 ### Verlauf richtig lesen
@@ -123,6 +138,10 @@ Ab 0.6.1.1 steht für G1T und G2T ein eigener Sensor für **Start-/Stopp-Aufträ
 | Abgelehnt / Verbindung gestört / Übertragung unklar | Annahme oder Ausführung ist entsprechend dem Fehler nicht zuverlässig bestätigt. |
 
 Die Attribute enthalten Befehl, Vorgangsnummer, Zeitpunkte und weitere Details. Eine Automation muss die Rückmeldung ihrem eigenen Aufruf zuordnen. Ein früheres „bestätigt“ bestätigt keinen neuen Auftrag. Nach Neustart beginnt die Anzeige mit **Kein Ladebefehl erfasst**.
+
+Befehle, die direkt in AlphaESS-App oder Webportal ausgelöst wurden, erzeugen
+keinen eigenen Bridge-Auftrag und damit keine neue Ladebefehl-Rückmeldung.
+Die Bridge zeigt deren Auswirkungen weiterhin über Ladestatus und Leistung an.
 
 Einstellungsänderungen, beispielsweise Lademodus oder Ladestrom, haben eine getrennte Rückleseanzeige **Im Portal bestätigt**. Sie bestätigt gespeicherte Portalwerte, keine physisch gemessene Leistung oder Phasenumschaltung.
 

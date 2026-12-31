@@ -63,9 +63,11 @@ class InformationSensorTests(unittest.TestCase):
     def test_dashboard_resolves_renamed_information_and_feedback_entities(self):
         resolved = adapter_namespace()['resolve_entities'](Registry({
             'sensor.my_feedback': row('settings_feedback'), 'sensor.my_name': row('portal_name'),
+            'text.custom_cloud_name': row('portal_name_edit'),
             'sensor.my_schedule': row('schedule_diagnosis')}), entry())
         config = builder.build_dashboard([builder.WallboxDashboard('A', 'Garage', 'g2T', resolved)])
         tile_entities = {c['entity'] for c in cards(config['views'][3]) if c.get('type') == 'tile'}
         self.assertIn('sensor.my_feedback', tile_entities)
         self.assertIn('sensor.my_schedule', tile_entities)
         self.assertIn('sensor.my_name', str(config))
+        self.assertIn('text.custom_cloud_name', str(config))

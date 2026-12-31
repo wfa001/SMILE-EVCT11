@@ -44,6 +44,31 @@ class SessionTests(unittest.TestCase):
         self.co.data["wallbox_status"]["chargingAmount"] = 29.66
         self.assertEqual(daily.native_value, 29.66)
 
+    def test_continuing_counter_through_phase_pause_keeps_previous_completion(self):
+        self.read(status='ChargingStopped', sessionChargingAmount=0, lastChargingAmount=.12)
+        self.read(status='Charging', sessionChargingAmount=2.346, lastChargingAmount=.12)
+        self.assertEqual(self.read(status='InsufficientPower', sessionChargingAmount=2.346,
+                                   lastChargingAmount=.12), (2.346, .12))
+        self.assertEqual(self.read(status='Charging', sessionChargingAmount=2.347,
+                                   lastChargingAmount=.12), (2.347, .12))
+        self.read(status='Charging', sessionChargingAmount=2.416, lastChargingAmount=.96)
+        self.assertEqual(self.read(status='ChargingStopped', sessionChargingAmount=0,
+                                   lastChargingAmount=.96), (0, 2.416))
+        self.assertEqual(self.read(status='InsufficientPower', sessionChargingAmount=0,
+                                   lastChargingAmount=2.49), (0, 2.49))
+
+    def test_first_noncharging_reply_can_contain_the_final_positive_reading(self):
+        self.read(status='ChargingStopped', lastChargingAmount=8.05, sessionChargingAmount=0)
+        self.read(status='Charging', sessionChargingAmount=.001)
+        self.assertEqual(self.read(status='InsufficientPower', sessionChargingAmount=.022), (.022, 8.05))
+        self.assertEqual(self.read(status='PendingStart', sessionChargingAmount=0), (0, .022))
+        self.read(status='Charging', sessionChargingAmount=.030)
+        self.assertEqual(self.read(status='ChargingStopped', sessionChargingAmount=.045), (.045, .045))
+
+    def test_counter_reset_during_insufficient_power_still_completes(self):
+        self.read(status='Charging', sessionChargingAmount=2.5)
+        self.assertEqual(self.read(status='InsufficientPower', sessionChargingAmount=0), (0, 2.5))
+
     def test_zero_and_invalid_fast_values_do_not_erase_last(self):
         self.read(status="Charging", sessionChargingAmount=1.2)
         for raw in (0, None, -1, True, "nan", "inf", "invalid"):

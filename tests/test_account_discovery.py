@@ -358,6 +358,25 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
         root.start_live_polling.assert_not_called()
         self.assertIn('BOX-A', self.entry.data['wallboxes'])
 
+    async def test_inventory_started_during_rename_cannot_restore_an_old_name(self):
+        await self.setup(self.hass, self.entry)
+        root = self.hass.data['bridge']['same-entry']
+        root.api._portal_name_write_revision = 1
+        stale = inventory('NEW-INV')
+        stale['ess'][0]['evChargers'][0]['nickName'] = 'Old cloud name'
+        async def late_inventory(*args):
+            # A user-initiated name write completes while discovery is awaiting.
+            root.api._portal_name_write_revision = 2
+            root.portal_name = 'Verified cloud name'
+            stored = self.entry.data['wallboxes']['BOX-A']
+            self.entry.data['wallboxes']['BOX-A'] = {**stored, 'portal_name': root.portal_name}
+            return parse_devices([stale])
+        self.discover.side_effect = late_inventory
+        await self.rediscover()
+        self.assertEqual(root.portal_name, 'Verified cloud name')
+        self.assertEqual(self.entry.data['wallboxes']['BOX-A']['portal_name'], 'Verified cloud name')
+        self.manager.async_reload.assert_not_awaited()
+
     async def test_new_box_adds_on_rediscovery_and_old_box_is_not_deleted(self):
         await self.setup(self.hass, self.entry)
         self.discover.return_value = parse_devices([inventory('NEW-INV', ('BOX-B',))])

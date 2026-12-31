@@ -54,6 +54,7 @@ PLATFORMS: list[Platform] = [
     Platform.NUMBER,
     Platform.SWITCH,
     Platform.TIME,
+    Platform.TEXT,
 ]
 
 
@@ -193,12 +194,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         async def rediscover(_now):
             try:
+                name_revisions = {sn: getattr(co.api, '_portal_name_write_revision', 0)
+                                  for sn, co in boxes.items()}
                 result = resolve_assignments(await discover(parent), entry.data.get('assignment_overrides', {}))
                 new = exclude_owned(merge_bindings(entry.data, result['found']),
                                     hass.config_entries.async_entries(DOMAIN), entry.entry_id)
                 for sn, co in boxes.items():
                     if sn in new and (profile := co.api.wallbox_generation(co.data)):
                         new[sn]['profile'] = profile
+                    if sn in new and name_revisions[sn] != getattr(co.api, '_portal_name_write_revision', 0):
+                        # A scan begun before/during an explicit rename must
+                        # not overwrite the subsequently verified cloud name.
+                        latest = entry.data.get('wallboxes', {}).get(sn, {})
+                        new[sn].pop('portal_name', None)
+                        if 'portal_name' in latest:
+                            new[sn]['portal_name'] = latest['portal_name']
                 # Preserve explicit resolutions unless the API contradicts them.
                 for sn in result['ambiguous']:
                     if sn in new:

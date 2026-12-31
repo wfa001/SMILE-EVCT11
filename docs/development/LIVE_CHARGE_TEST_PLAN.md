@@ -126,8 +126,12 @@ bewahrt Export 1 die ursprüngliche Ladung; Export 2 ergänzt den späteren Stan
 - [ ] **T15 – Portalname:** Den neuen Sensor **Name im AlphaESS-Portal** mit der
   App vergleichen. Falls ohnehin ein Name in der App geändert wird: nach der
   nächsten Geräteerkennung den Informationssensor prüfen. Lokaler HA-Gerätename,
-  Entitätskennungen und Verbindung sollen erhalten bleiben. Die Bridge selbst
-  sendet keinen Umbenennungsauftrag.
+  Entitätskennungen und Verbindung sollen erhalten bleiben. Anschließend über
+  **Portalname ändern** in der Bridge einen eindeutigen Testnamen setzen.
+  App, Informationssensor und **Name zurückgelesen** vergleichen. Den bisherigen
+  Portalnamen über denselben Weg wiederherstellen. Der Auftrag ändert keinen
+  lokalen HA-Gerätenamen. Bei einer unklaren Bestätigung zunächst den tatsächlichen
+  Namen prüfen, statt den Schreibaufruf blind zu wiederholen. G1T/G2T getrennt testen.
 - [ ] **T16 – Einstellungsrückmeldung:** Einen bereits unterstützten Sollwert
   über die Bridge ändern und die neue **Einstellungsrückmeldung** öffnen. Soll,
   Ist, Rücklesezeit und Gesamtzustand vergleichen; danach denselben Wert erneut
@@ -149,3 +153,12 @@ Die ZIP enthält die begrenzten Vergleichsaufnahmen unter
 `pending_test_observations`. Abweichende App-/Bridge-Freigaben werden nur
 dokumentiert. Insbesondere wird dadurch weder G1T-Phasenschaltung noch eine
 weitere Start-/Stoppfreigabe produktiv aktiviert.
+
+- [ ] **T19 – Bridge-Tasten und Befehlsrückmeldung:** Bei einem regulären, begleiteten
+  Ladetest die konkurrierende Steuerung berücksichtigen und bei G2T Manuell wählen.
+  Diesmal ausdrücklich **Laden starten** in der Bridge drücken, Uhrzeit notieren und
+  Ladebefehl-Rückmeldung sowie reale Leistung beobachten. Ein eventuell erforderliches
+  bekanntes Wakeup separat notieren. Danach **Laden stoppen** in der Bridge verwenden
+  und Rückmeldung/Leistung vergleichen. Unbestätigte Befehle nicht als ausgeführt
+  werten. Der nächste sichere Schritt richtet sich nach dem tatsächlichen Zustand.
+  Ein Druck im AlphaESS-Webportal prüft diese Bridge-Rückmeldung nicht.

@@ -51,6 +51,7 @@ G2T-Beispiel im zeitgesteuerten Betrieb. Die Anzeige folgt den Gerätefähigkeit
 - **Verlauf:** Leistung und Status über zwölf Stunden; Tagesenergie über sieben Tage bei passenden Home-Assistant-Statistiken.
 - **Eigene Dashboards und Automationen:** Entitäten frei verwenden oder das Dashboard als Vorlage exportieren. Das mitgelieferte Dashboard ist abschaltbar.
 - **Fehlerdiagnose:** getrennte Anzeigen für Portal-Verbindung und Wallbox-Status sowie bereinigter Diagnose-ZIP-Export mit bis zu 24 Stunden Verlauf.
+- **Portalname:** Namen aus AlphaESS anzeigen und ausdrücklich ändern, mit Prüfung durch erneutes Auslesen. Lokale HA-Gerätenamen und bestehende Entitäts-IDs bleiben erhalten.
 - **Automatische Gerätezuordnung ab 0.6.1.3:** mehrere Wallboxen, Anlagen und Wechselrichter erkennen; dieselbe Wallbox nach Wechselrichtertausch wieder zuordnen.
 
 ## G1T und G2T im Vergleich

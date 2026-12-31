@@ -17,6 +17,16 @@ def observe(status, system=None, configuration_ok=True, source='real_status'):
 
 
 class ResearchTests(unittest.TestCase):
+    def test_explicit_name_readback_is_reported_without_exposing_the_name(self):
+        api = SimpleNamespace(history=SimpleNamespace(enabled=True, record=Mock()),
+            _find_wallbox_data=lambda document, sn: document,
+            portal_name_result={'accepted':True,'verified':True})
+        observer = O['PortalObservations'](api, lambda: {})
+        observer.observe_wallbox({'wallbox_serial':'BOX', 'configuration':{'g2T':{}},
+            'wallbox_status':{'status':'PendingStart'}}, api)
+        result = observer.snapshot()['pending_test_observations']['BOX']['observation']
+        self.assertEqual(result['pending_tests']['portal_rename'], 'explicit_write_and_readback_verified')
+
     def test_energy_null_missing_zero_negative_and_invalid_are_distinct(self):
         result = observe({'chargingAmount': 0, 'sessionChargingAmount': None},
                          {'ev1_chgenergy_real': -2, 'ev2_chgenergy_real': 'private@example.test'})

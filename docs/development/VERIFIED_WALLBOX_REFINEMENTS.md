@@ -1,0 +1,66 @@
+# Portalname und Korrekturen an G2T-Energieübergängen
+
+## Belegte Aufrufkette für Namen
+
+Der offizielle Wallbox-Client ruft `PUT /internal/v1/device/{WallboxSN}/basic-info`
+mit `nickName` und `platform: chargingPile` auf. Die Eingabe ist auf 32 Zeichen
+begrenzt; Details werden über `GET /internal/v1/ev-charger/{WallboxSN}` gelesen.
+Quellen und Hashes stehen in [H5_SOURCES.json](H5_SOURCES.json) und den
+[H5-Befunden](H5_WALLBOX_FINDINGS.md). Ein externer G2T-Namenswechsel wurde in
+Inventar und Detailantwort beobachtet. Ein eigener Live-PUT der Bridge fehlt noch.
+
+Die neue Textentität bietet nur einen ausdrücklichen Auftrag. Vorher werden
+Seriennummer, bekanntes Modell und gegebenenfalls Wechselrichterbezug geprüft.
+Der PUT sendet ausschließlich den Namen und das festgelegte Plattformmerkmal.
+Eine frische Detailantwort muss danach Gerät und Namen bestätigen. Bei unklarer
+Übertragung gibt es keinen automatischen Wiederholungsversuch. Ein bereits
+passender Name erfordert keinen PUT. Lokale HA-Identitäten bleiben unverändert.
+Die bisherige Informationsentität bleibt zur Kompatibilität erhalten.
+
+Ein laufender Inventarabruf darf nach einer zwischenzeitlich abgeschlossenen
+Umbenennung keinen alten Namen zurückschreiben. Revisionen umfassen Beginn und
+Ende des serialisierten Auftrags. Aufträge anderer Wallboxen bleiben getrennt.
+
+## Energieübergänge
+
+Die Auswertung echter G2T-Antwortfolgen belegt:
+
+- Ein positiver schneller Zähler kann in der ersten Nicht-Ladeantwort noch
+  weitergestiegen sein. Dieser empfangene Wert darf nicht übergangen werden.
+- Bei einer kurzen Phase mit `InsufficientPower` kann derselbe schnelle Zähler
+  weiterlaufen. Das ist kein hinreichender Beleg für einen Abschluss; der
+  vorherige letzte Ladewert bleibt bei positivem, nicht zurückgesetztem Zähler stehen.
+- Ein echter Zählerreset oder bestätigter anderer Abschlusszustand bleibt
+  wirksam. Verzögerte ältere Energiefelder werden weiter konservativ behandelt.
+
+Es wird keine Energie integriert oder aus Tageswertdifferenzen erzeugt. Die
+Originalzustände bleiben sichtbar. Tests verwenden synthetische Angaben und
+enthalten keine privaten Aufzeichnungen.
+
+## Diagnoseänderungen
+
+Kurze Änderungen bestehender Fensterfreigaben, Zeiten, Modi/Stromwerte,
+Ladeeinstellung und Phasenwahl lösen eine Vergleichsaufnahme aus. Unveränderte
+Zustände bleiben auf eine Aufnahme pro Minute begrenzt. Es entstehen keine neuen
+Hintergrundabfragen und keine Freigaben für unbekannte API-Funktionen.
+
+## Start und Stopp
+
+Der analysierte offizielle Client und die Bridge verwenden
+`POST /internal/v1/ev-charger/{WallboxSN}/events` mit `control: START` oder `STOP`.
+Die Freigaberegeln sind nicht in allen Zuständen identisch. Dieses Update erweitert
+die bestehenden Bridge-Freigaben nicht. Ein Browser-/App-Auftrag erzeugt keinen
+neuen lokalen Bridge-Auftrag und damit keine zugehörige Befehlsrückmeldung.
+
+Der nächste gezielte Bedientest muss die vorhandenen Bridge-Tasten verwenden:
+[T19 im Testplan](LIVE_CHARGE_TEST_PLAN.md). Status, reale Leistung und
+Ladebefehl-Rückmeldung werden getrennt geprüft. Die konkurrierende YAML ist eine
+separate Steuerung; sie wird durch dieses Update nicht geändert.
+
+## Validierung und Grenzen
+
+Abgedeckt sind Namensvalidierung, Zuordnung, exakte PUT-Nutzlast, frische
+Rücklesung, Ablehnung/unklare Annahme ohne Retry, Datenschutz, Namensmetadaten,
+Dashboard-Auflösung sowie die Energie- und Diagnoseübergänge. Die Prüfungen
+ersetzen keinen eigenen Live-Umbenennungstest auf G1T/G2T und keinen vollständigen
+Home-Assistant-Frontendtest. Insbesondere bleibt der frühere `_context`-Hotfix erhalten.

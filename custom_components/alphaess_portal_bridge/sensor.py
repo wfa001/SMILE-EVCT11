@@ -648,6 +648,16 @@ class AlphaESSWallboxLastChargeSensor(AlphaESSWallboxEnergySensor, RestoreEntity
             self._value_field = "sessionChargingAmount"
             return self._last_kwh
         if self._fast_session:
+            # The first non-charging reply can carry a newer final reading.
+            # A positive, continuing counter under InsufficientPower was also
+            # observed during a phase switch; it does not end that session.
+            if fast is not None and fast > 0 and (
+                self._session_kwh is None or fast >= self._session_kwh
+            ):
+                self._session_kwh = fast
+                if status['status'] == 'InsufficientPower':
+                    self._value_field = 'sessionChargingAmount'
+                    return self._last_kwh
             self._pending_kwh = self._session_kwh
             self._last_kwh = self._pending_kwh or self._last_kwh
             self._session_kwh = None
