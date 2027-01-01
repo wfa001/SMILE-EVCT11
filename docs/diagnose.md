@@ -190,6 +190,30 @@ Ladung sowie Einstecken, Start und Stopp aufzeichnen. Unbekannte API-Felder blei
 in den bereinigten Antworten erhalten. Ein empfangenes Fähigkeitsflag allein
 schaltet keine neue Bedienfunktion frei. [Befunde und konkrete Tests](development/APP_API_FINDINGS.md).
 
+### Ladeberichte: fehlend, verzögert oder aus dem Cache
+
+Unter `charge_report.retrieval` nennt die Diagnose den letzten tatsächlichen
+Abrufversuch, den letzten erfolgreichen Abruf, das Alter des gespeicherten
+Berichtsstands und die verbleibende Cache-Laufzeit. Altersangaben sind Sekunden
+seit dem jeweiligen Ereignis im laufenden Bridge-Prozess; vor dem ersten Abruf
+bleiben sie `null`. Ein Cache-Treffer setzt diese Altersangaben nicht zurück.
+
+`last_request_result` unterscheidet `not_requested`, `pending`, `received`,
+`unexpected_shape`, `request_failed` und `cancelled`. `received` kann auch eine
+gültige leere Liste sein. Ein fehlgeschlagener Abruf kann einen älteren Cache
+zurücklassen; der bleibt über sein Alter als solcher erkennbar. Eine unerwartete
+Antwortstruktur gilt nicht als erfolgreich bestätigte leere Berichtsliste.
+Die bisherige Abruf-, Cache- und Fehlerbehandlung bleibt erhalten.
+
+`today_report_state: no_report_for_day` bedeutet weiterhin nur, dass im
+vorliegenden Stand kein Bericht mit heutigem Beginn vorhanden ist. Es ist kein
+Nachweis einer ausgebliebenen Ladung. Berichte können erst am Folgetag gebündelt
+erscheinen. Eine verbleibende Cache-Laufzeit von 0 bedeutet nur, dass der nächste
+reguläre Abruf den Cache nicht wiederverwenden darf, nicht automatisch einen
+Fehler. Es entstehen keine zusätzlichen API-Abfragen und keine neuen
+Energiequellen. Die neuen Metadaten enthalten keine Berichtszeiten,
+Energiemengen, Namen oder Gerätekennungen.
+
 ## Datenschutz und Weitergabe
 
 Die Diagnose wird **bereinigt und anonymisiert bzw. pseudonymisiert**: Bekannte Zugangsdaten und Tokens werden maskiert; bekannte persönliche Standort-, Installateur-, Netzwerk- und Installationsangaben entfernt oder entsprechend gefiltert. Das gilt beim Export auch für ältere gespeicherte Aufzeichnungen.

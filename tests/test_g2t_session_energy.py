@@ -3,6 +3,7 @@ import unittest
 from datetime import datetime, timezone
 from unittest.mock import patch, Mock
 from types import SimpleNamespace
+from zoneinfo import ZoneInfo
 
 from test_wallbox_communication import NS, coordinator_with
 from test_diagnostics_privacy import load_helpers
@@ -107,6 +108,30 @@ class SessionTests(unittest.TestCase):
             self.assertEqual(self.read(status="PendingStart", sessionChargingAmount=0), (0, 8.05))
             self.assertEqual(daily.native_value, 0)
 
+    def test_year_rollover_missing_fields_and_late_night_completion(self):
+        """Synthetic sequence: old day, missing fields, fast stop, late legacy value."""
+        daily = NS["AlphaESSWallboxDailyEnergySensor"](self.co, None)
+        zone = ZoneInfo("Europe/Berlin")
+        with patch.object(NS["dt_util"], "now") as now:
+            now.return_value = datetime(2026, 12, 31, 23, 59, tzinfo=zone)
+            self.read(status="NotInsertedGun", sessionChargingAmount=0,
+                      chargingAmount=15.25, lastChargingAmount=2.4)
+            self.assertEqual(daily.native_value, 15.25)
+            now.return_value = datetime(2027, 1, 1, tzinfo=zone)
+            self.assertEqual(self.read(status="NotInsertedGun", sessionChargingAmount=0), (0, 2.4))
+            self.assertEqual(daily.native_value, 0)
+            self.assertEqual(self.read(status="Charging", sessionChargingAmount=6.765,
+                                       chargingAmount=6.4, lastChargingAmount=6.4), (6.765, 2.4))
+            self.assertEqual(daily.native_value, 6.4)
+            self.assertEqual(self.read(status="WaitingForChargingPile", sessionChargingAmount=6.765,
+                                       chargingAmount=6.4, lastChargingAmount=6.4), (6.765, 6.765))
+            self.assertEqual(self.read(status="NotInsertedGun", sessionChargingAmount=0,
+                                       chargingAmount=6.4, lastChargingAmount=6.4), (0, 6.765))
+            self.assertEqual(self.read(status="WaitingForChargingPile", sessionChargingAmount=0,
+                                       chargingAmount=6.77, lastChargingAmount=6.77), (0, 6.77))
+            self.assertEqual(daily.native_value, 6.77)
+            self.assertEqual(self.co.data["wallbox_status"]["status"], "WaitingForChargingPile")
+
     def test_api_errors_do_not_replace_saved_completed_value(self):
         self.read(status="ChargingStopped", lastChargingAmount=8.05)
         self.co.data["wallbox_status"] = None
@@ -114,6 +139,17 @@ class SessionTests(unittest.TestCase):
         self.assertEqual(self.last.native_value, 8.05)
         self.read(status="Fault", sessionChargingAmount=0)
         self.assertEqual(self.last.native_value, 8.05)
+
+    def test_late_previous_day_reports_never_replace_live_energy(self):
+        self.read(status="ChargingStopped", lastChargingAmount=2.4, sessionChargingAmount=0)
+        self.co.data.update(latest_report={"beginDate": "2026-12-31", "chargingCapacity": 99.5},
+                            today_report_energy=99.5)
+        self.assertEqual(self.read(status="Charging", sessionChargingAmount=1.125,
+                                   chargingAmount=1.1), (1.125, 2.4))
+        daily = NS["AlphaESSWallboxDailyEnergySensor"](self.co, None)
+        self.assertEqual(daily.native_value, 1.1)
+        self.assertEqual(self.read(status="WaitingForChargingPile", sessionChargingAmount=1.125,
+                                   chargingAmount=1.1), (1.125, 1.125))
 
     def test_trace_records_actual_selected_field(self):
         history = SimpleNamespace(enabled=True, record=Mock())

@@ -159,6 +159,10 @@ class AlphaESSPortalApi:
         self._report_items_cache: list[dict[str, Any]] = []
         self._report_cache_until = 0.0
         self._report_cache_date: str | None = None
+        self._report_fetch_state = "not_requested"
+        self._report_last_attempt_monotonic: float | None = None
+        self._report_last_success_monotonic: float | None = None
+        self._report_cache_fetched_monotonic: float | None = None
         self._energy_site: str | None = None
         self._energy_site_until = 0.0
         self._site_energy: tuple[str, float] | None = None
@@ -565,35 +569,47 @@ class AlphaESSPortalApi:
         # days with more than ten sessions.
         items: list[dict[str, Any]] = []
         page_num = 1
-        while page_num <= 20:
-            report = await self._async_get(
-                "/internal/v1/ev-charger/report",
-                params={
-                    "pageNum": page_num,
-                    "pageSize": 10,
-                    "startTime": "",
-                    "endTime": "",
-                    "sysSn": self._system_serial,
-                    "chargingPileSn": wallbox_serial,
-                },
-                step="charge report",
-            )
-            raw_items = report.get("list") if isinstance(report, dict) else None
-            page_items = (
-                [item for item in raw_items if isinstance(item, dict)]
-                if isinstance(raw_items, list)
-                else []
-            )
-            items.extend(page_items)
-            if len(page_items) < 10:
-                break
-            if any(
-                not isinstance(item.get("beginDate"), str)
-                or not item["beginDate"].startswith(today)
-                for item in page_items
-            ):
-                break
-            page_num += 1
+        valid_shape = True
+        self._report_fetch_state = "pending"
+        self._report_last_attempt_monotonic = time.monotonic()
+        try:
+            while page_num <= 20:
+                report = await self._async_get(
+                    "/internal/v1/ev-charger/report",
+                    params={
+                        "pageNum": page_num,
+                        "pageSize": 10,
+                        "startTime": "",
+                        "endTime": "",
+                        "sysSn": self._system_serial,
+                        "chargingPileSn": wallbox_serial,
+                    },
+                    step="charge report",
+                )
+                raw_items = report.get("list") if isinstance(report, dict) else None
+                page_items = (
+                    [item for item in raw_items if isinstance(item, dict)]
+                    if isinstance(raw_items, list)
+                    else []
+                )
+                valid_shape = valid_shape and isinstance(raw_items, list) and len(page_items) == len(raw_items)
+                items.extend(page_items)
+                if len(page_items) < 10:
+                    break
+                if any(
+                    not isinstance(item.get("beginDate"), str)
+                    or not item["beginDate"].startswith(today)
+                    for item in page_items
+                ):
+                    break
+                page_num += 1
+        except (PortalConnectionError, AuthenticationError, asyncio.CancelledError) as err:
+            self._report_fetch_state = "cancelled" if isinstance(err, asyncio.CancelledError) else "request_failed"
+            raise
+        self._report_fetch_state = "received" if valid_shape else "unexpected_shape"
+        self._report_cache_fetched_monotonic = time.monotonic()
+        if valid_shape:
+            self._report_last_success_monotonic = self._report_cache_fetched_monotonic
         self._report_items_cache = items
         self._report_cache = items[0] if items else {}
         self._report_cache_until = time.monotonic() + 300

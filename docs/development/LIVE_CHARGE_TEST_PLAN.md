@@ -111,6 +111,11 @@ T07 und T08 zusätzlich notieren.
 
 - [ ] **Export 1:** Nach T09 die **erweiterte Diagnose-ZIP** über das Wallbox-Bridge-Dashboard herunterladen. Liegt T01 sonst mehr als 24 Stunden zurück, bereits früher eine zusätzliche ZIP sichern. Die normale Home-Assistant-Diagnose-JSON ersetzt diese ZIP nicht.
 - [ ] **T13 – Verzögerter Ladebericht:** Sobald der AlphaESS-Ladebericht tatsächlich erschienen ist, seine Verfügbarkeit und Werte notieren und eine zweite erweiterte ZIP sichern. Nicht mit dem ersten Export darauf warten: Der lokale Verlauf wird nur 24 Stunden aufbewahrt.
+  In beiden Exporten zusätzlich `charge_report.retrieval` vergleichen: letzter
+  tatsächlicher Abruf, Cache-Alter und Abrufresultat. Ein fehlender Bericht ist
+  keine Nullenergie. Auch nach dem Tageswechsel bei den regulären Abfragen bleiben;
+  es ist kein zusätzlicher Aufruf oder fester Veröffentlichungszeitpunkt nötig.
+  Berichtsanfang/-ende getrennt von Beginn/Ende der tatsächlichen Leistung notieren.
 - [ ] Beide ZIPs zusammen mit dem Aktionsprotokoll privat zur Auswertung übermitteln. Bekannte persönliche Daten werden bereinigt bzw. pseudonymisiert; beliebige neue Freitextfelder sind nicht pauschal als anonym zugesichert.
 
 Sieben Tage Zusatz-Energiedaten sind keine siebentägige vollständige

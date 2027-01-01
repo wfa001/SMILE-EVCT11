@@ -2,6 +2,9 @@
 
 ## Unveröffentlicht
 
+- Ladeberichtsdiagnose nennt den letzten Abrufversuch, das Ergebnis und das Alter des gespeicherten Berichtsstands. Cache-Treffer erscheinen nicht als frische Portalantworten; Fehler und unerwartete Antwortstrukturen bleiben von gültigen leeren Listen unterscheidbar. Keine zusätzlichen Abfragen oder geänderten Energiequellen.
+- G2T-Energietests ergänzen den lokalen Jahreswechsel mit fehlenden Energiefeldern, schnellem Sitzungsreset und verspätetem Endwert. Nachträglich erschienene Berichte überschreiben keine Live-Zähler. Berichtsdauer und tatsächliche Energieaufnahme werden in der Anleitung getrennt erklärt.
+
 - Kritischer Hotfix für 0.6.1.5: Die Wechselrichter-Diagnose überschreibt nicht mehr den internen Entitätskontext von Home Assistant. Verhindert `AttributeError` bei Zustandsupdates und WebSocket-Übertragung, der das Laden von Browser und Companion App blockieren konnte. Entitätskennung, Diagnoseinhalt und Steuerfunktionen bleiben unverändert.
 
 - Neue Informationssensoren „Name im AlphaESS-Portal“, „Einstellungsrückmeldung“ und „Zeitfensterprüfung“ im Dashboard. Portalnamensänderungen aktualisieren nur Metadaten; HA-Gerätenamen und Identitäten bleiben erhalten und die Integration wird dafür nicht neu geladen.

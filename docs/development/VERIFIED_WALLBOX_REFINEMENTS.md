@@ -44,6 +44,30 @@ Ladeeinstellung und Phasenwahl lösen eine Vergleichsaufnahme aus. Unveränderte
 Zustände bleiben auf eine Aufnahme pro Minute begrenzt. Es entstehen keine neuen
 Hintergrundabfragen und keine Freigaben für unbekannte API-Funktionen.
 
+## Ergänzungen aus der Nachkontrolle
+
+Weitere G2T-Antwortfolgen belegen einen Tages-/Jahreswechsel mit zunächst fehlenden
+älteren Energiefeldern, einen späteren schnellen Sitzungsreset und einen nochmals
+verzögerten älteren Endwert. Die bestehende Speicherung verhält sich in dieser
+Folge richtig; zusätzliche synthetische Regressionstests sichern das ab. Auch
+ein einzelner `NotInsertedGun`-Status wird weiterhin unverändert dargestellt und
+nicht als Beweis tatsächlichen Absteckens bezeichnet.
+
+Zuvor fehlende Berichte wurden erst nach dem Tageswechsel gemeinsam sichtbar.
+Das belegt eine verzögerte Bereitstellung, aber keinen festen Nacht-Job der API.
+Die Berichtsintervalle können länger als die tatsächliche Leistungsaufnahme sein.
+Weder fehlende Berichte noch deren Anfangs-/Endzeiten ersetzen Live-Zähler oder
+die Beobachtung realer Ladeleistung.
+
+`charge_report.retrieval` ergänzt dafür lokale Abruf-/Cache-Metadaten. Ein
+Cache-Treffer verändert den Zeitpunkt des letzten tatsächlichen Abrufs nicht.
+Fehler und unerwartete Strukturen werden separat markiert; Altersangaben bleiben
+vor einem passenden Ereignis unbekannt. Die neuen Metadaten enthalten keine
+Gerätekennungen, Berichtszeiten oder Energiemengen. Der bisherige Fünf-Minuten-
+Cache, die bestehende Pagination, Energiequellen und Fehlerbehandlung bleiben
+unverändert. Insbesondere gibt es keine zusätzlichen Portalaufrufe und keinen
+automatischen Schreib- oder Wiederholungsauftrag.
+
 ## Start und Stopp
 
 Der analysierte offizielle Client und die Bridge verwenden

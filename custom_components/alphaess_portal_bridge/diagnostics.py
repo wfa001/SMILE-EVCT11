@@ -184,6 +184,32 @@ def _report_diagnostics(items, today) -> dict:
             "today_valid_energy_count": len(values)}
 
 
+def _report_retrieval_diagnostics(api, today) -> dict:
+    """Describe local cache/requests; report absence is not zero consumption."""
+    now = time.monotonic()
+
+    def age(attribute):
+        stamp = getattr(api, attribute, None)
+        if type(stamp) not in (int, float) or not isfinite(stamp) or stamp > now:
+            return None
+        return round(max(0, now - stamp), 1)
+
+    state = getattr(api, "_report_fetch_state", "not_requested")
+    until = getattr(api, "_report_cache_until", 0)
+    remaining = (max(0, until - now) if type(until) in (int, float) and isfinite(until)
+                 and getattr(api, "_report_cache_date", None) == today else 0)
+    return {
+        "last_request_result": state if state in (
+            "not_requested", "pending", "received", "unexpected_shape", "request_failed", "cancelled"
+        ) else "unknown",
+        "last_attempt_age_seconds": age("_report_last_attempt_monotonic"),
+        "last_success_age_seconds": age("_report_last_success_monotonic"),
+        "cached_response_age_seconds": age("_report_cache_fetched_monotonic"),
+        "cache_reuse_remaining_seconds": round(remaining, 1),
+        "interpretation": "report_absence_does_not_prove_zero_energy_or_no_charge",
+    }
+
+
 def _inverter_fault_summary(coordinator):
     """Standard diagnostics expose availability/counts, never raw fault text."""
     observer = getattr(coordinator, 'portal_observer', None)
@@ -208,6 +234,7 @@ async def async_get_config_entry_diagnostics(
                 include_archive_link=include_archive_link, _coordinator=child) for child in children]}
     coordinator = _coordinator or root
     data = coordinator.data or {}
+    today = dt_util.now().date().isoformat()
     configuration = data.get("configuration")
     serial = data.get("wallbox_serial")
     wallbox = coordinator.api._find_wallbox_data(configuration or {}, serial)
@@ -276,7 +303,8 @@ async def async_get_config_entry_diagnostics(
         "charge_report": {
             "available_fields": _present_fields(report, _REPORT_FIELDS),
             **_report_diagnostics(getattr(coordinator.api, "_report_items_cache", []),
-                                  dt_util.now().date().isoformat()),
+                                  today),
+            "retrieval": _report_retrieval_diagnostics(coordinator.api, today),
         },
     }
     if include_archive_link and (remaining := coordinator._advanced_diagnostics_until - time.monotonic()) >= 1:

@@ -119,6 +119,12 @@ noch berücksichtigt. Diese abgeleitete Energieanzeige glättet den Rohstatus ni
 
 Ladeberichte können stark verzögert erscheinen. Sie ersetzen keinen aktuellen Live-Energiezähler. Die früheren zusätzlichen Berichtssensoren gehören nicht mehr zur aktuellen Bedienoberfläche.
 
+In einer G2T-Aufzeichnung wurden mehrere Berichte erst nach dem Tageswechsel
+gemeinsam sichtbar. Das ist kein zugesagter nächtlicher Veröffentlichungszeitpunkt.
+Fehlt ein Bericht, beweist das weder 0 kWh noch eine ausgebliebene Ladung. Auch
+die Zeit zwischen Berichtsanfang und -ende kann Wartezeiten und Ladepausen
+enthalten; sie ist keine gemessene Dauer der Energieaufnahme.
+
 ### Verlauf richtig lesen
 
 Für die Sieben-Tage-Energieanzeige braucht Home Assistant einen passenden Energiesensor mit Langzeitstatistiken sowie dessen Recorder-Aufzeichnung. Direkt nach der Einrichtung fehlen zunächst Daten; alte Ladungen werden nicht nachträglich rekonstruiert. Die eingeklappte Verlaufshilfe erklärt fehlende Voraussetzungen.
