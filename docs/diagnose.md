@@ -190,6 +190,14 @@ Ladung sowie Einstecken, Start und Stopp aufzeichnen. Unbekannte API-Felder blei
 in den bereinigten Antworten erhalten. Ein empfangenes Fähigkeitsflag allein
 schaltet keine neue Bedienfunktion frei. [Befunde und konkrete Tests](development/APP_API_FINDINGS.md).
 
+Vor einem tatsächlichen G2T-Einstellungs-PATCH enthält der Kontrollverlauf
+`settings_write_scope`. `wallbox_component` bezeichnet den belegten Einzel-G2T-
+Schreibumfang; `full_configuration` mit festem `reason` erklärt, warum für eine
+abweichende Struktur der bisherige Umfang verwendet wird. Der Eintrag ist nur
+die Auswahl der Nutzlast und keine Annahme- oder Ausführungsbestätigung.
+Bei unveränderten Sollwerten wird kein neuer Schreibumfangseintrag erzeugt.
+Diese Metadaten enthalten keine Namen, Seriennummern oder Einstellungswerte.
+
 ### Ladeberichte: fehlend, verzögert oder aus dem Cache
 
 Unter `charge_report.retrieval` nennt die Diagnose den letzten tatsächlichen

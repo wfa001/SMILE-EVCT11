@@ -167,3 +167,15 @@ weitere Start-/Stoppfreigabe produktiv aktiviert.
   und Rückmeldung/Leistung vergleichen. Unbestätigte Befehle nicht als ausgeführt
   werten. Der nächste sichere Schritt richtet sich nach dem tatsächlichen Zustand.
   Ein Druck im AlphaESS-Webportal prüft diese Bridge-Rückmeldung nicht.
+
+- [ ] **T20 – G2T-Komponenten-PATCH nach Installation dieses Teststands:** Bei
+  einer einzelnen `SMILE-G3-EVCT11/S` ein aktuell nicht benötigtes vorhandenes
+  Zeitfenster in HA deaktivieren und danach wieder aktivieren. Im Portal nur
+  neu laden und ablesen. Beide Rücklesebestätigungen, die unveränderten anderen
+  Fenster und den wiederhergestellten Endzustand prüfen. ZIP sichern: Der
+  Kontrollverlauf soll `settings_write_scope: wallbox_component` zeigen und die
+  PATCH-Nutzlast ausschließlich die Wurzel `evCharger` enthalten. Ein anderer
+  Umfang wird mit Grund dokumentiert; nicht durch manuelles Kürzen erzwingen.
+  Die bisherige Synchronisation wurde bereits mit dem älteren vollständigen
+  Bridge-PATCH praktisch bestätigt. T20 prüft gezielt die neue Nutzlast und wird
+  erst nach Installation des entsprechenden Teststands durchgeführt.

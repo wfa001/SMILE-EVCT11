@@ -68,6 +68,38 @@ Cache, die bestehende Pagination, Energiequellen und Fehlerbehandlung bleiben
 unverändert. Insbesondere gibt es keine zusätzlichen Portalaufrufe und keinen
 automatischen Schreib- oder Wiederholungsauftrag.
 
+## Belegter G2T-Schreibumfang
+
+Ein privater Chrome-Netzwerkmitschnitt vom 01.01.2027 zeigt den vollständigen
+Webportal-PATCH an `ess/{WechselrichterSN}`: Die einzige Wurzel ist `evCharger`,
+mit dem gesamten ausgewählten Wallbox-Objekt. Wechselrichter-, Batterie- und
+WLAN-Bereiche sind nicht enthalten. Die privaten Kennungen und die Original-
+Nutzlast werden nicht im Repository gespeichert; Tests verwenden synthetische
+Werte und prüfen diese Komponentengrenze.
+
+Für eine einzelne, eindeutig zugeordnete `SMILE-G3-EVCT11/S` mit G2T-Profil und
+direkter `evCharger`-Liste wird dieselbe Grenze für vorhandene Einstellungs- und
+Zeitfenster-Schreibpfade verwendet. Unbekannte Felder innerhalb der Wallbox
+bleiben erhalten. Die vollständige Konfiguration wird weiterhin vor jedem
+Auftrag frisch gelesen; Schreibsperren, Validierung und No-op-Erkennung bleiben
+wirksam. Nach Ablehnung/Timeout gibt es keinen breiteren zweiten Schreibversuch.
+
+Der Mitschnitt belegt nicht den Teil-PATCH für G1T, andere Modelle oder mehrere
+Wallboxen. Diese Fälle behalten den bisherigen Umfang; `settings_write_scope`
+nennt die Auswahl und den festen Grund. Insbesondere wird keine einzelne
+Wallbox aus einer Mehrfachliste herausgeschnitten.
+
+In nicht kundenspezifischen Fenstern fehlt im Webportal-Schreibauftrag teilweise
+`chargeCurrent`, während es in zurückgelesenen Daten weiterhin vorhanden sein
+kann. Die Bridge normalisiert dies nicht durch Löschen oder Erfinden von Feldern.
+Erhalten bleibt die empfangene Struktur; ein ausdrücklicher Stromauftrag ist
+davon getrennt.
+
+Die vorherigen Praxisaufnahmen bestätigen Aus/Ein in beiden Richtungen und den
+Erhalt der drei Zeitfenster mit dem älteren vollständigen Bridge-PATCH. Sie sind
+kein Live-Test des neuen Schreibumfangs. Der entsprechende Test nach Installation
+des Teststands steht unter T20 im [Testplan](LIVE_CHARGE_TEST_PLAN.md).
+
 ## Start und Stopp
 
 Der analysierte offizielle Client und die Bridge verwenden

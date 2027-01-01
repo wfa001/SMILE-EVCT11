@@ -734,7 +734,7 @@ class AlphaESSPortalApi:
         installer_control_allowed: bool | None = None,
         gun_line_self_lock_enabled: bool | None = None,
     ) -> None:
-        """Update G1T/G2T settings while retaining the complete portal document."""
+        """Update existing settings, narrowing verified single-G2T writes to the component."""
         configuration = await self._async_get(
             f"/internal/v1/ess/{self._system_serial}", step="wallbox settings"
         )
@@ -831,9 +831,42 @@ class AlphaESSPortalApi:
             if feedback := getattr(self, "settings_feedback", None):
                 feedback.unchanged(settings_targets(self._settings_request_context, wallbox))
             return
+        if generation == "g2T":
+            payload = self._g2t_settings_patch_payload(payload, wallbox, step="wallbox settings")
         await self._async_authenticated_patch(
             f"/internal/v1/ess/{self._system_serial}", payload, step="wallbox settings"
         )
+
+    def _g2t_settings_patch_payload(self, payload, wallbox, *, step):
+        """Use the captured component envelope only for its verified single-box shape.
+
+        Preserve the complete freshly read wallbox, including unknown fields and
+        optional currents. Other models, layouts and multi-box installations keep
+        the existing envelope until their partial-write behavior is verified.
+        This choice is made before sending; errors never trigger a broader retry.
+        """
+        boxes = payload.get("evCharger") if isinstance(payload, dict) else None
+        reason = "schema_not_verified"
+        if isinstance(boxes, list) and len(boxes) > 1:
+            reason = "multiple_wallboxes_not_verified"
+        elif isinstance(boxes, list) and len(boxes) == 1:
+            if (boxes[0] is not wallbox or not isinstance(wallbox, dict)
+                    or not isinstance(wallbox.get("sn"), str) or not wallbox["sn"]
+                    or wallbox["sn"] != self._wallbox_serial):
+                reason = "assignment_not_verified"
+            elif wallbox.get("model") != "SMILE-G3-EVCT11/S":
+                reason = "model_not_verified"
+            elif (not isinstance(wallbox.get("g2T"), dict)
+                    or isinstance(wallbox.get("g1T"), dict)):
+                reason = "profile_not_verified"
+            else:
+                reason = "verified_single_g2t"
+        narrow = reason == "verified_single_g2t"
+        if history := getattr(self, "history", None):
+            history.record("control", event="settings_write_scope", step=step,
+                           scope="wallbox_component" if narrow else "full_configuration",
+                           reason=reason)
+        return {"evCharger": boxes} if narrow else payload
 
     @_serialize_settings_write
     async def async_update_time_period(
@@ -907,6 +940,8 @@ class AlphaESSPortalApi:
             if feedback := getattr(self, "settings_feedback", None):
                 feedback.unchanged(settings_targets(self._settings_request_context, wallbox))
             return
+        if generation == "g2T":
+            payload = self._g2t_settings_patch_payload(payload, wallbox, step="time period settings")
         await self._async_authenticated_patch(
             f"/internal/v1/ess/{self._system_serial}", payload, step="time period settings"
         )

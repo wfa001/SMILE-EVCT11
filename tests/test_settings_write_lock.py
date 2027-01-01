@@ -52,6 +52,7 @@ def load_production_methods():
         "_settings_from_wallbox",
         "_find_wallbox_data",
         "_validate_hhmm",
+        "_g2t_settings_patch_payload",
     }
     methods = [
         node for node in original_class.body

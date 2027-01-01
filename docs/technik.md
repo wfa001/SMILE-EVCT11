@@ -23,6 +23,17 @@ Die verschachtelte Zuordnung in `ess[].evChargers[]` verbindet Wallbox und Wechs
 
 Pro Konto-Eintrag wird eine Sitzung geteilt. Jede Wallbox hat eigene Statusdaten, Rückmeldungen und Entitäten. Einstellungsänderungen teilen sich je Wechselrichter eine Sperre, weil die API vollständige Einstellungsdokumente schreiben kann. Ein frischer Abruf und die Prüfung der konkreten Wallbox schützen vor einer versehentlichen Änderung eines anderen Geräts. Ein verbotener Gerätezugriff mit HTTP 403 wird nicht allein als Beweis eines falschen Kontopassworts behandelt.
 
+Bei einer einzelnen eindeutig zugeordneten `SMILE-G3-EVCT11/S` im bestätigten
+G2T-Layout senden Einstellungs- und Zeitfenster-PATCHes nur den Bereich
+`evCharger`, wie im Webportal mitgeschnitten. Das vollständige frisch gelesene
+Wallbox-Objekt bleibt darin enthalten, einschließlich unbekannter Felder;
+Wechselrichter-, Batterie-, WLAN- und sonstige ESS-Bereiche werden ausgelassen.
+Bei G1T, mehreren Wallboxen, anderen Modellen oder abweichender Verschachtelung
+bleibt der bisherige Schreibumfang erhalten. Diese Auswahl erfolgt vor dem
+Schreibaufruf. Eine abgelehnte oder unklare Übertragung löst keine Wiederholung
+mit einer größeren Nutzlast aus. Frischer Abruf, Schreibsperre, Bedienregeln und
+Rücklesebestätigung bleiben erhalten.
+
 Die Erkennung läuft beim Start und ungefähr alle fünf Minuten. Eine fehlerhafte/teilweise fehlgeschlagene Inventarabfrage wird nicht als vollständige neue Liste übernommen. Nicht mehr gefundene Geräte bleiben als nicht verfügbar erhalten. Der explizite manuelle Modus hält seine feste Zuordnung.
 
 Neue automatisch erkannte Geräte verwenden die volle Wallbox-Seriennummer als interne Basis und einen festen Funktionsschlüssel, beispielsweise `ALP_EXAMPLE_power`. Vorhandene ältere Identitätspräfixe bleiben unverändert. Die tatsächliche neue Wechselrichter-Seriennummer wird davon getrennt für API-Aufrufe verwendet. Geräte- und Entity-Registry sowie Restore-Daten können dadurch dieselben Kennungen weiterverwenden. Der Config-Flow verwendet Schema-Version 3.
@@ -58,6 +69,11 @@ Die folgenden G2T-Zuordnungen werden als Zahlenwerte übertragen. Eine geändert
 | `gunLineSelfLockEnable` | Kabel-Selbstverriegelung an der Wallbox; keine bestätigte Fahrzeugverriegelung |
 
 G1T erhält keine aus solchen Feldern erfundene Software-Phasenumschaltung. Einstellungen und Dashboard folgen bestätigten Feldern, nicht allein einem Modellnamen. Fehlende, boolesche, ungültige oder unbekannte Werte werden nicht zu brauchbaren Stellwerten umgedeutet.
+
+Das Webportal kann `chargeCurrent` in nicht kundenspezifischen Zeitfenstern beim
+Speichern weglassen. Die Bridge löscht solche vorhandenen Werte nicht pauschal:
+Ein Freigabe- oder Zeitwechsel bewahrt die empfangene Feldstruktur. Ein Stromwert
+wird nur durch einen ausdrücklichen unterstützten Stromauftrag gesetzt.
 
 Eine erfolgreiche Einstellungs-PATCH-Antwort ist zunächst nur die Portalannahme. **Im Portal bestätigt** erfordert einen passenden später gestarteten Konfigurationsabruf der angeforderten Werte; ältere GETs, Live-Antworten und System-Fallbacks bestätigen keine Einstellung. Nach zwei Minuten kann **Nicht bestätigt** erscheinen; eine spätere passende Antwort kann noch bestätigen. Eine positive Portalbestätigung wird im kompakten Dashboard nach fünf Minuten ausgeblendet und ist keine physische Leistungsbestätigung.
 
