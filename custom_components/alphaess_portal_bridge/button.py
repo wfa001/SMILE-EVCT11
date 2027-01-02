@@ -38,6 +38,7 @@ async def async_setup_entry(
                 AlphaESSWallboxControlButton(coordinator, entry, "STOP"),
                 AlphaESSAdvancedDiagnosticsButton(coordinator, entry),
                 AlphaESSModelCatalogButton(coordinator, entry),
+                AlphaESSAutomaticCheckButton(coordinator, entry),
             ]
         )
 
@@ -100,6 +101,84 @@ class AlphaESSWallboxControlButton(AlphaESSWallboxEntity, ButtonEntity):
                 "Der Wallbox-Befehl wurde nicht gesendet."
             ) from err
         await self.coordinator.async_request_refresh()
+
+
+class AlphaESSAutomaticCheckButton(AlphaESSWallboxEntity, ButtonEntity):
+    """One action for bounded API reads and journaled unloaded setting tests."""
+
+    _attr_name = 'API-Prüflauf ohne Fahrzeug'
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = 'mdi:clipboard-play-outline'
+
+    def __init__(self, coordinator, entry):
+        super().__init__(coordinator, entry, 'automatic_api_check')
+        self._entry = entry
+        self._runner = None
+        self._notice_state = None
+
+    async def _prepare(self):
+        if self._runner is not None:
+            return
+        from hashlib import sha256
+        from homeassistant.helpers.storage import Store
+        from .automatic_diagnostics import AutomaticDiagnostics
+        observer = getattr(self.coordinator, 'portal_observer', None)
+        if observer is None:
+            raise HomeAssistantError('Die Hintergrunddiagnose ist noch nicht bereit.')
+        key = sha256(self.coordinator.api._wallbox_serial.encode()).hexdigest()[:16]
+        store = Store(self.hass, 1, f'{DOMAIN}_check_{self._entry.entry_id}_{key}')
+        runner = AutomaticDiagnostics(self.coordinator.api, observer, store, self._progress,
+                                      home_timezone=self.hass.config.time_zone)
+        try:
+            await runner.load()
+        except Exception as err:
+            raise HomeAssistantError('Die lokale Prüflauf-Sicherung ist nicht lesbar; kein neuer Prüflauf gestartet.') from err
+        self._runner = runner
+        self.coordinator.automatic_diagnostic_runner = runner
+
+    def _progress(self, report):
+        self.coordinator.async_update_listeners()
+        state = report['state']
+        if state == self._notice_state:
+            return
+        self._notice_state = state
+        texts = {
+            'running': 'Der API-Prüflauf läuft. Fahrzeug nicht anschließen; App-/Portal-Einstellungen währenddessen nicht ändern. Einstellungen werden einzeln geprüft und zurückgelesen. Anschließend die erweiterte Diagnose-ZIP sichern.',
+            'completed': 'Prüflauf beendet. Ergebnis und Wiederherstellung im Sensor „API-Prüflauf“ prüfen und die erweiterte Diagnose-ZIP sichern. Eine Portal-Rücklesung ist kein Ladetest am Fahrzeug.',
+            'recovery_required': 'Die Wiederherstellung ist noch nicht bestätigt. Fahrzeug nicht anschließen und Einstellungen prüfen. Der gesicherte Ausgangszustand bleibt lokal erhalten; derselbe Prüfknopf versucht zuerst ausschließlich die Wiederherstellung.',
+            'stopped': 'Der Prüflauf wurde angehalten. Grund und Ergebnis stehen im Sensor „API-Prüflauf“ und in der erweiterten Diagnose-ZIP.',
+        }
+        persistent_notification.async_create(self.hass, texts.get(state, 'Prüflauf noch nicht gestartet.'),
+            title='AlphaESS API-Prüflauf', notification_id=f'{DOMAIN}_check_{self._entry.entry_id}')
+
+    async def async_added_to_hass(self):
+        await super().async_added_to_hass()
+        await self._prepare()
+        from homeassistant.const import EVENT_HOMEASSISTANT_STOP
+        async def stop(_event):
+            await self._runner.stop()
+        self.async_on_remove(self.hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, stop))
+        # A pending journal authorizes only restoration, never another full test.
+        if self._runner.journal:
+            self._runner.start(self.hass.async_create_task, recovery_only=True)
+
+    async def async_will_remove_from_hass(self):
+        if self._runner is not None:
+            await self._runner.stop()
+        await super().async_will_remove_from_hass()
+
+    async def async_press(self):
+        await self._prepare()
+        if self._runner.task is not None:
+            await self._runner.stop()
+            return
+        if self._runner.observer._test_running:
+            raise HomeAssistantError('Es läuft bereits ein API-Prüflauf.')
+        self._runner.start(self.hass.async_create_task, recovery_only=bool(self._runner.journal))
+
+    @property
+    def extra_state_attributes(self):
+        return {'Bedienhinweis': 'Startet einen begrenzten Prüflauf. Während des Laufs erneut drücken: abbrechen und Wiederherstellung prüfen. Fahrzeug nicht anschließen; App-/Portalwerte nicht parallel ändern.'}
 
 
 class AlphaESSModelCatalogButton(AlphaESSWallboxEntity, ButtonEntity):

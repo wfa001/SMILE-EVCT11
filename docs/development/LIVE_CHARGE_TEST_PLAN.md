@@ -214,3 +214,17 @@ weitere Start-/Stoppfreigabe produktiv aktiviert.
   Keine Fehler-/Leistungsmangelzustände künstlich erzeugen und keinen Neustart
   als vermeintlichen Wakeup auslösen. T24 ist keine Voraussetzung für die
   rein lesenden T22/T23 und kein Beleg für G1T-Verhalten.
+
+- [ ] **T25 – Zusammenhängender API-Prüflauf ohne Fahrzeug:** Nach Installation
+  dieses Teststands das Fahrzeug vollständig abstecken und die Aufzeichnung
+  aktivieren. Auf der Geräteseite einmal **API-Prüflauf ohne Fahrzeug** drücken.
+  Währenddessen keine externen Einstellungsänderungen auslösen. Sensor
+  **API-Prüflauf** bis zum Ende beobachten und die ZIP sichern. Pro geeignetem
+  Feld müssen Ziel und Ausgangswert frisch zurückgelesen werden; nach dem Lauf
+  die ursprünglichen Portal-Einstellungen kontrollieren. Auslassungen und
+  offene Wiederherstellungen sind Ergebnisse, kein pauschal bestandener Test.
+  T25 übernimmt passende Teile von T20/T22/T23, prüft aber weder die optionale
+  Energieentität selbst noch Start/Stopp, Umbenennung oder das Ladeverhalten.
+  G1T-/Mehrfachkonfigurationen bleiben lesend. Bei Abbruch einmal erneut drücken
+  und die Rückstellung abwarten; keine Störung, HA-Abstürze oder HTTP-429-Antworten
+  künstlich herbeiführen. Erst nach bestätigter Rückstellung wieder anschließen.

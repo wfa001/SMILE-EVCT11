@@ -87,6 +87,9 @@ def _serialize_settings_write(method):
 
     @wraps(method)
     async def wrapped(self, *args, **kwargs):
+        test_epoch = getattr(self, '_automatic_test_epoch', 0)
+        if getattr(self, '_automatic_test_active', False):
+            raise ValueError('Automatischer API-Prüflauf aktiv; Einstellungsauftrag später erneut anfordern.')
         request_id = None
         if (
             method.__name__ == "async_update_wallbox_settings"
@@ -100,6 +103,9 @@ def _serialize_settings_write(method):
             request_id = self._charge_current_request_id
 
         async with self._settings_write_lock:
+            if (getattr(self, '_automatic_test_active', False)
+                    or test_epoch != getattr(self, '_automatic_test_epoch', 0)):
+                raise ValueError('Einstellungsauftrag durch API-Prüflauf unterbrochen; bitte erneut anfordern.')
             if (
                 request_id is not None
                 and request_id != self._charge_current_request_id
@@ -641,7 +647,13 @@ class AlphaESSPortalApi:
         """Publish the outcome of a serialized charging request."""
         if control not in {"START", "STOP"}:
             raise ValueError("Nicht unterstützter Wallbox-Befehl")
+        test_epoch = getattr(self, '_automatic_test_epoch', 0)
+        if getattr(self, '_automatic_test_active', False):
+            raise ValueError('Automatischer API-Prüflauf aktiv; Ladebefehl später erneut anfordern.')
         async with self._command_lock:
+            if (getattr(self, '_automatic_test_active', False)
+                    or test_epoch != getattr(self, '_automatic_test_epoch', 0)):
+                raise ValueError('Ladebefehl durch API-Prüflauf unterbrochen; bitte erneut anfordern.')
             feedback = self.command_feedback
             feedback.begin(control)
             try:
@@ -1192,7 +1204,8 @@ class AlphaESSPortalApi:
                     duration_ms=round((time.monotonic() - started) * 1000))
             raise PortalConnectionError(step=step) from err
 
-    async def _async_authenticated_patch(self, path: str, data: dict[str, Any], *, step: str) -> None:
+    async def _async_authenticated_patch(self, path: str, data: dict[str, Any], *, step: str,
+                                         track_feedback: bool = True) -> None:
         history = getattr(self, "history", None)
         started = time.monotonic()
         event = {"method": "PATCH", "endpoint": path, "step": step, "request": data}
@@ -1203,7 +1216,7 @@ class AlphaESSPortalApi:
                 history.record("control", **event, error=type(err).__name__,
                                stage=err.step, http_status=err.status)
             raise
-        feedback = getattr(self, 'settings_feedback', None)
+        feedback = getattr(self, 'settings_feedback', None) if track_feedback else None
         ticket = None
         if feedback is not None:
             targets = settings_targets(getattr(self, '_settings_request_context', None),
@@ -1275,6 +1288,12 @@ class AlphaESSPortalApi:
             "diagnostic wallbox advanced strategy": "/internal/v1/ev-charger/[wallbox]/advanced-strategy",
             "diagnostic wallbox energy": "/internal/v1/ev-charger/[wallbox]/energy",
             "diagnostic wallbox model catalog": "/support-hub/charging/pile/match",
+            "automatic check configuration": "/internal/v1/ess/[system]",
+            **{f"automatic check {label}": f"/internal/v1/ev-charger/[wallbox]{suffix}"
+               for label, suffix in (('details', ''), ('status', '/real-status'),
+                   ('charge_strategy', '/charge-strategy'), ('advanced_strategy', '/advanced-strategy'),
+                   ('energy_day', '/energy'), ('energy_month', '/energy'), ('energy_year', '/energy'), ('energy_years', '/energy'),
+                   ('energy_hour_experimental', '/energy'), ('power', '/power'))},
         }
         capture_response = not supplemental or step in {
             "site daily energy", "site energy seven days", *diagnostic_paths,
@@ -1287,10 +1306,12 @@ class AlphaESSPortalApi:
             if step == "diagnostic wallbox model catalog" and isinstance(params, dict):
                 event["wallbox_serial"] = params.get("chargingPileSn")
                 event["system_serial"] = params.get("sysSn")
-            if step.startswith("diagnostic wallbox ") and path.startswith("/internal/v1/ev-charger/"):
+            if step.startswith(("diagnostic wallbox ", "automatic check ")) and path.startswith("/internal/v1/ev-charger/"):
                 # The history filter pseudonymizes this field. Keep the relation
                 # even if an energy response itself does not contain a serial.
                 event["wallbox_serial"] = path.split("/")[4]
+            if step.startswith("automatic check "):
+                event["system_serial"] = self._system_serial
         try:
             await self._async_token()
         except (AuthenticationError, PortalConnectionError) as err:

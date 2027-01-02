@@ -185,6 +185,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.config_entries.async_update_entry(entry,
             data={**entry.data, 'wallboxes': bindings}, title='AlphaESS Wallbox Bridge')
         hass.data.setdefault(DOMAIN, {})[entry.entry_id] = root
+        def observations_changed():
+            for co in boxes.values():
+                co.async_update_listeners()
+
+        observer = PortalObservations(parent, lambda: {
+            sn: co.api._system_serial for sn, co in boxes.items() if not co.api._binding_missing},
+            today=lambda: dt_util.now().date(), on_change=observations_changed)
+        for co in boxes.values():
+            co.portal_observer = observer
+            if co.last_update_success:
+                try:
+                    observer.observe_wallbox(co.data or {}, co.api)
+                except Exception:
+                    history.record("bridge", event="portal_field_observation_failed")
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         for sn, co in boxes.items():
             if not bindings[sn].get('missing'):
@@ -243,20 +257,6 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await async_setup_dashboard(hass, entry, root)
         except Exception:
             _LOGGER.exception("Managed dashboard unavailable; wallbox integration remains active")
-        def observations_changed():
-            for co in boxes.values():
-                co.async_update_listeners()
-
-        observer = PortalObservations(parent, lambda: {
-            sn: co.api._system_serial for sn, co in boxes.items() if not co.api._binding_missing},
-            today=lambda: dt_util.now().date(), on_change=observations_changed)
-        for co in boxes.values():
-            co.portal_observer = observer
-            if co.last_update_success:
-                try:
-                    observer.observe_wallbox(co.data or {}, co.api)
-                except Exception:
-                    history.record("bridge", event="portal_field_observation_failed")
         entry.async_on_unload(observer.stop)
         entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, lambda _event: observer.stop()))
         entry.async_on_unload(async_call_later(hass, 15, observer.async_sample))

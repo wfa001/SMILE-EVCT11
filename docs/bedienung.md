@@ -50,6 +50,17 @@ bleibt erforderlich.
 Die Informationssensoren können über ihre tatsächlichen HA-Entitätskennungen
 ausgelesen werden; eigene Umbenennungen der Entitäten werden im Dashboard berücksichtigt.
 
+## Automatischer Prüflauf ohne Fahrzeug
+
+Für eine zusammenhängende Diagnose ohne Auto gibt es auf der Wallbox-Geräteseite
+den Knopf **API-Prüflauf ohne Fahrzeug** und den Sensor **API-Prüflauf**. Nach
+Installation dieses Teststands das Auto abstecken, die Verlaufsaufzeichnung
+einschalten und den Knopf einmal drücken. Währenddessen keine App-/Portalwerte
+ändern und das Auto nicht anschließen. Erneutes Drücken hält den Lauf an und
+prüft die Wiederherstellung. Anschließend den Ergebnisstatus prüfen und die
+Diagnose-ZIP sichern. Umfang, Voraussetzungen und offene Wiederherstellung
+erklärt die [Prüflauf-Anleitung](diagnose.md#automatischer-api-prüflauf-ohne-fahrzeug).
+
 ## Ladeeinstellung und Lademodus unterscheiden
 
 Die **Ladeeinstellung** legt fest, wer den Ladevorgang auslöst. Bei G2T sind das **Manuell**, **Zeitgesteuertes Aufladen** und **Plug and Play**. Die Auswahl erscheint nur, wenn das Portal sie unterstützt.

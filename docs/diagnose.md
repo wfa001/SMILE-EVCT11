@@ -231,6 +231,81 @@ Fehler. Es entstehen keine zusätzlichen API-Abfragen und keine neuen
 Energiequellen. Die neuen Metadaten enthalten keine Berichtszeiten,
 Energiemengen, Namen oder Gerätekennungen.
 
+## Automatischer API-Prüflauf ohne Fahrzeug
+
+Der Teststand ergänzt auf der Home-Assistant-Geräteseite den Diagnoseknopf
+**API-Prüflauf ohne Fahrzeug** und den Sensor **API-Prüflauf**. Damit lassen sich
+mehrere Portal- und Einstellungsvergleiche in einem Lauf aufzeichnen. Der erste
+reale Durchlauf in Home Assistant steht noch aus; die bisherigen Prüfungen
+verwenden einen simulierten Portalserver.
+
+1. Auto vollständig abstecken und die Option zur API-Verlaufsaufzeichnung
+   einschalten. Eine Portal-Anmeldung muss verfügbar sein.
+2. In HA **Einstellungen → Geräte & Dienste → AlphaESS Wallbox Bridge → Gerät**
+   öffnen und **API-Prüflauf ohne Fahrzeug** einmal drücken.
+3. Während des Laufs das Fahrzeug nicht anschließen und App-/Portal-Einstellungen
+   nicht parallel ändern. Neue Schreibaufträge der Bridge für diese Wallbox
+   werden währenddessen abgelehnt; vor dem Lauf wartende Aufträge werden
+   anschließend nicht verspätet ausgeführt. Externe Steuerungen kann die Bridge
+   nicht sperren. Der Lauf ist auf acht Minuten begrenzt; eine laufende
+   Übertragung und die abschließende Rückstellungsprüfung können nachlaufen.
+4. Bei Bedarf denselben Knopf erneut drücken: abbrechen und Wiederherstellung
+   prüfen. Integration und Netzwerk dafür eingeschaltet lassen.
+5. Den Sensor **API-Prüflauf**, insbesondere **Wiederherstellung**, **Grund** und
+   **Schritte**, prüfen. Danach die Diagnose-ZIP herunterladen. Die Auswertung
+   benötigt keine weiteren manuellen Einstellungswechsel.
+
+| Prüfbereich | Was automatisch geschieht |
+| --- | --- |
+| Zuordnung und Quellen | Frische ESS-Konfiguration, Wallboxdetails, Live-Status sowie bekannte Strategieantworten lesen |
+| Energie | Sieben Tage, laufenden Monat und laufendes Jahr vergleichen; Monats- und Jahresdimension für begrenzte Zeiträume lesen |
+| Noch unbestätigte Variante | `HOUR` als ausdrücklich experimentellen Leseparameter versuchen; Antwort oder Ablehnung aufzeichnen |
+| Leistung | Tagesverlauf mit Fünf-Minuten-Intervall und vorhandener Anlagen-/HA-Zeitzone lesen, einschließlich Sommerzeitgrenzen |
+| Modellkatalog | Bestehende ausdrückliche Katalogabfrage, falls für diese Zuordnung in der letzten Stunde noch nicht versucht |
+| Geeignete einzelne G2T | Vorhandene Fenster einzeln aus-/einschalten, passende bestehende Modi oder Stromwerte vergleichen, vorhandene Phasenwahl und unterstützte Kabelverriegelung umstellen und jeweils zurückstellen |
+
+Aktive Versuche sind auf eine eindeutig zugeordnete einzelne
+`SMILE-G3-EVCT11/S` mit zurückgemeldetem G2T-Layout und `STANDALONE` beschränkt.
+Das Portal muss wiederholt frisch **Nicht angeschlossen**, Entriegelung und
+0 W melden. Ohne passende Voraussetzungen bleibt der Lauf lesend und nennt
+den Grund. G1T erhält durch diesen Knopf keine Phasenschaltung oder anderen
+neuen Schreibzugriff. Geprüft werden ausschließlich bereits vorhandene Felder;
+der Lauf erzeugt keine fehlenden allgemeinen Modus-/Stromfelder und schaltet
+auch nicht das letzte aktive Zeitfenster aus.
+
+Vor jedem Schreibversuch wird das vollständige Ausgangsobjekt lokal in der
+HA-Speicherung gesichert. Dann wird genau ein Feld verändert, frisch
+zurückgelesen, zurückgesetzt und erneut zurückgelesen. **`original_read_back`**
+bedeutet, dass die ursprünglichen Portalwerte wieder gelesen wurden. Es beweist
+keine physische Ausführung durch Wallbox oder Fahrzeug. HTTP 200 allein
+bestätigt weder eine neue Gerätefunktion noch eine erfolgreiche Rückstellung.
+
+Bei **Wiederherstellung prüfen** / **`not_confirmed`** das Auto noch nicht
+anschließen und die Einstellungen kontrollieren. Die Sicherung bleibt lokal
+erhalten. Derselbe Knopf versucht beim nächsten Druck zunächst ausschließlich
+die Wiederherstellung. Auch nach einem HA-Neustart wird nur diese offene
+Wiederherstellung versucht, niemals ein neuer vollständiger Test. Ein weiterhin
+angeschlossenes Fahrzeug, eine Portal-Sperre oder ein abweichender Fremdwert
+verhindert das automatische Zurückschreiben. Fremde Änderungen werden nicht
+mit der Sicherung überschrieben. Nach einem unklaren Auftrag ohne sichtbare
+Änderung wird die ursprüngliche Antwort erst nach mindestens zwei Minuten
+erneut als Abschluss geprüft; bei HTTP 429 gilt eine Pause von 15 Minuten.
+Lässt sich der Ausgangszustand nicht bestätigen, bleibt die Meldung offen.
+
+Der Knopf probiert keine beliebigen der mehreren hundert App-APIs durch.
+Er verändert weder Installationsstrom, Rechte, Zuordnung, Firmware noch
+Ladeeinstellung und sendet weder Reset noch START/STOP. Die lokale Sicherung
+kann eine ausgefallene Cloud nicht ersetzen. Bestehende Ladeautomationen sind
+ein separater Bestandteil; deren YAML wird durch den Prüflauf nicht bearbeitet.
+
+Die ZIP enthält die Ergebnisse in `portal-beobachtungen.json` unter
+`automatic_checks`, Fortschrittsereignisse im Bridge-Verlauf und bereinigte
+Request-/Antwortbelege im API-/Steuerungsverlauf. Originale Gerätekennungen
+und private Werte bleiben nach den bestehenden Exportregeln bereinigt; die
+unbereinigte Rückstellungsdatei wird nicht in die ZIP übernommen. Der letzte
+Status ist laufzeitgebunden, die aufgezeichneten Ereignisse liegen im lokalen
+24-Stunden-Verlauf. Deshalb die ZIP nach dem Lauf sichern.
+
 ## Modellkatalog gezielt prüfen
 
 Die neue Diagnoseaktion **Modellkompatibilität diagnostisch prüfen** steht auf

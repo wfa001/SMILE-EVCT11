@@ -76,6 +76,7 @@ async def async_setup_entry(
             AlphaESSScheduleDiagnosisSensor(coordinator, entry),
             AlphaESSWallboxDiagnosisSensor(coordinator, entry),
             AlphaESSInverterDiagnosisSensor(coordinator, entry),
+            AlphaESSAutomaticCheckSensor(coordinator, entry),
             AlphaESSWallboxPowerSensor(coordinator, entry),
             AlphaESSYesNoSensor(coordinator, entry, "Fahrzeug angeschlossen", "vehicle_connected"),
             AlphaESSYesNoSensor(coordinator, entry, "Ladestecker verriegelt", "gun_locked"),
@@ -317,6 +318,40 @@ class AlphaESSInverterDiagnosisSensor(AlphaESSWallboxEntity, SensorEntity):
                 'Meldungen der letzten Portalabfrage': context['current'],
                 'Zuletzt beobachtete Meldungen': context['recent'],
                 'Hinweis': context['note']}
+
+
+class AlphaESSAutomaticCheckSensor(AlphaESSWallboxEntity, SensorEntity):
+    """Small progress projection; detailed evidence remains in the private ZIP."""
+
+    _attr_name = 'API-Prüflauf'
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = 'mdi:clipboard-check-outline'
+
+    def __init__(self, coordinator, entry):
+        super().__init__(coordinator, entry, 'automatic_api_check_status')
+
+    @property
+    def available(self):
+        return True
+
+    @property
+    def _check_report(self):
+        runner = getattr(self.coordinator, 'automatic_diagnostic_runner', None)
+        return runner.report if runner is not None else {'state': 'not_started', 'steps': []}
+
+    @property
+    def native_value(self):
+        return {'not_started': 'Noch nicht gestartet', 'running': 'Läuft',
+                'completed': 'Beendet', 'stopped': 'Angehalten',
+                'recovery_required': 'Wiederherstellung prüfen'}.get(self._check_report['state'], 'Unbekannt')
+
+    @property
+    def extra_state_attributes(self):
+        report = self._check_report
+        return {'Beginn': report.get('started_at'), 'Ende': report.get('finished_at'),
+                'Wiederherstellung': report.get('restoration'), 'Grund': report.get('reason'),
+                'Aktive Prüfung': report.get('active_tests'), 'Schritte': report['steps'],
+                'Nicht geprüft': report.get('excluded', [])}
 
 
 class AlphaESSPortalPeriodEnergySensor(AlphaESSWallboxEntity, SensorEntity):

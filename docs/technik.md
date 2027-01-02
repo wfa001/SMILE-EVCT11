@@ -38,6 +38,22 @@ Die Erkennung läuft beim Start und ungefähr alle fünf Minuten. Eine fehlerhaf
 
 Neue automatisch erkannte Geräte verwenden die volle Wallbox-Seriennummer als interne Basis und einen festen Funktionsschlüssel, beispielsweise `ALP_EXAMPLE_power`. Vorhandene ältere Identitätspräfixe bleiben unverändert. Die tatsächliche neue Wechselrichter-Seriennummer wird davon getrennt für API-Aufrufe verwendet. Geräte- und Entity-Registry sowie Restore-Daten können dadurch dieselben Kennungen weiterverwenden. Der Config-Flow verwendet Schema-Version 3.
 
+## Automatischer API-Prüflauf
+
+Der ausdrückliche [API-Prüflauf ohne Fahrzeug](diagnose.md#automatischer-api-prüflauf-ohne-fahrzeug)
+ist von periodischen Abfragen getrennt. Er verwendet feste, belegte GET-Wege
+und maximal zwölf Ein-Feld-Versuche im bestätigten einzelnen G2T-Layout.
+Unbekannte Varianten sind auf einen gekennzeichneten Energie-Leseparameter
+beschränkt. Ein lokales `Store`-Journal wird vor einem PATCH dauerhaft
+gespeichert; Ziel und Rückstellung müssen frisch zurückgelesen werden. Neue
+und vor dem Lauf wartende Benutzer-Schreibaufträge für dieselbe Wallbox werden
+währenddessen blockiert beziehungsweise verworfen. Die bestehende Schreib-
+und Befehlssperre umfasst den gesamten Lauf; optionale Hintergrundproben
+pausieren. Live-Polling bleibt bestehen. Siehe die
+[Entwicklungsbeschreibung](development/AUTOMATIC_API_CHECK.md) für Grenzen,
+Abbruch und Wiederanlauf. Nach Installation ist zuerst ein beaufsichtigter
+Praxistest ohne Fahrzeug erforderlich.
+
 ## Abfragetakte
 
 | Abfrage | Aktueller Code |

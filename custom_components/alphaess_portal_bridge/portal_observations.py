@@ -177,6 +177,8 @@ class PortalObservations:
         self._energy_zones = {}
         self._model_checks = {}
         self._model_probe = None
+        self._test_running = False
+        self.automatic_checks = {}
         self._running = None
         self._stopped = False
         self._next_sample = 0.0
@@ -201,6 +203,7 @@ class PortalObservations:
                               "optional_reads": self._sample, "wallboxes": self._wallboxes,
                               "pending_test_observations": self._research,
                               "model_catalog_checks": self._model_checks,
+                              "automatic_checks": self.automatic_checks,
                               "legacy_app_sources": "not_probed_session_not_verified",
                               "firmware_sources": "generic_service_found_wallbox_target_not_verified_not_probed",
                               "wallbox_reset": "not_verified_no_control_exposed"})
@@ -245,7 +248,7 @@ class PortalObservations:
         if (self._stopped or not self.api.history.enabled
                 or getattr(self.api, "_authentication_error", None) is not None):
             return "paused"
-        if (self._running is not None or self._model_probe is not None
+        if (self._running is not None or self._model_probe is not None or self._test_running
                 or self._clock() < self._optional_pause_until):
             return "wait_for_diagnostic_pause"
         bindings = self.bindings()
@@ -372,7 +375,7 @@ class PortalObservations:
     async def async_sample(self, _now=None):
         """Bound the optional reads; an error cannot abort a charging refresh."""
         history = self.api.history
-        if (self._stopped or not history.enabled or self._running is not None or self._model_probe is not None
+        if (self._stopped or not history.enabled or self._running is not None or self._model_probe is not None or self._test_running
                 or self._clock() < self._next_sample):
             return
         # A diagnostic timer must not restart a rejected authentication flow.

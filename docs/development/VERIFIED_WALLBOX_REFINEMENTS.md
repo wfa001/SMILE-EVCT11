@@ -142,6 +142,16 @@ separate Steuerung; sie wird durch dieses Update nicht geändert.
 
 ## Validierung und Grenzen
 
+Der [automatische Prüflauf](AUTOMATIC_API_CHECK.md) verbindet bekannte lesende
+Abfragen mit journalgestützten Ein-Feld-Versuchen an einer passenden einzelnen
+G2T. T25 ersetzt einen Teil der wiederholten manuellen Eingaben. Die Sicherung
+wird vor einem Schreibversuch lokal gespeichert; Ziel und Rückstellung werden
+getrennt nachgewiesen. Fehlende Rücklesung, neue fremde Werte, Fahrzeuganschluss,
+Authentifizierung und HTTP-429-Pause verhindern weitere Versuche. Ein Neustart
+startet nur die Wiederherstellung einer offenen Sicherung. Der erste echte
+HA-/Portal-Durchlauf steht aus; die automatisierten Fehlersimulationen prüfen
+auch Abbruch, Speicherfehler, konkurrierende Änderungen und Wiederanlauf.
+
 Die [APK-Nachanalyse 7.4.14](APP_7_4_14_FINDINGS.md) ergänzt eine gezielte
 manuelle Modellkatalog-Diagnose und eine optionale Siebentages-Energieentität.
 Letztere nutzt vorhandene GETs, prüft datierte Vollständigkeit, Summe, Frische,
