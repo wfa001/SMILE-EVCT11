@@ -98,7 +98,7 @@ def research_observation(wallbox, system, status, *, source, configuration_ok, p
             'poll_context': poll_context or {},
             'pending_tests': {
                 'legacy_session_energy': 'not_probed_authentication_not_verified',
-                'portal_rename': 'write_readback_not_verified_no_write_exposed',
+                'portal_rename': 'explicit_write_available_readback_required_live_validation_pending',
                 'firmware_ev1_ev4': 'wallbox_target_not_verified_no_scan_or_update',
                 'partial_schedule_write': 'existing_guards_preserved_no_slots_created',
                 'wallbox_model_match': 'path_candidate_only_no_probe',

@@ -111,6 +111,11 @@ T07 und T08 zusätzlich notieren.
 
 - [ ] **Export 1:** Nach T09 die **erweiterte Diagnose-ZIP** über das Wallbox-Bridge-Dashboard herunterladen. Liegt T01 sonst mehr als 24 Stunden zurück, bereits früher eine zusätzliche ZIP sichern. Die normale Home-Assistant-Diagnose-JSON ersetzt diese ZIP nicht.
 - [ ] **T13 – Verzögerter Ladebericht:** Sobald der AlphaESS-Ladebericht tatsächlich erschienen ist, seine Verfügbarkeit und Werte notieren und eine zweite erweiterte ZIP sichern. Nicht mit dem ersten Export darauf warten: Der lokale Verlauf wird nur 24 Stunden aufbewahrt.
+  In beiden Exporten zusätzlich `charge_report.retrieval` vergleichen: letzter
+  tatsächlicher Abruf, Cache-Alter und Abrufresultat. Ein fehlender Bericht ist
+  keine Nullenergie. Auch nach dem Tageswechsel bei den regulären Abfragen bleiben;
+  es ist kein zusätzlicher Aufruf oder fester Veröffentlichungszeitpunkt nötig.
+  Berichtsanfang/-ende getrennt von Beginn/Ende der tatsächlichen Leistung notieren.
 - [ ] Beide ZIPs zusammen mit dem Aktionsprotokoll privat zur Auswertung übermitteln. Bekannte persönliche Daten werden bereinigt bzw. pseudonymisiert; beliebige neue Freitextfelder sind nicht pauschal als anonym zugesichert.
 
 Sieben Tage Zusatz-Energiedaten sind keine siebentägige vollständige
@@ -126,8 +131,12 @@ bewahrt Export 1 die ursprüngliche Ladung; Export 2 ergänzt den späteren Stan
 - [ ] **T15 – Portalname:** Den neuen Sensor **Name im AlphaESS-Portal** mit der
   App vergleichen. Falls ohnehin ein Name in der App geändert wird: nach der
   nächsten Geräteerkennung den Informationssensor prüfen. Lokaler HA-Gerätename,
-  Entitätskennungen und Verbindung sollen erhalten bleiben. Die Bridge selbst
-  sendet keinen Umbenennungsauftrag.
+  Entitätskennungen und Verbindung sollen erhalten bleiben. Anschließend über
+  **Portalname ändern** in der Bridge einen eindeutigen Testnamen setzen.
+  App, Informationssensor und **Name zurückgelesen** vergleichen. Den bisherigen
+  Portalnamen über denselben Weg wiederherstellen. Der Auftrag ändert keinen
+  lokalen HA-Gerätenamen. Bei einer unklaren Bestätigung zunächst den tatsächlichen
+  Namen prüfen, statt den Schreibaufruf blind zu wiederholen. G1T/G2T getrennt testen.
 - [ ] **T16 – Einstellungsrückmeldung:** Einen bereits unterstützten Sollwert
   über die Bridge ändern und die neue **Einstellungsrückmeldung** öffnen. Soll,
   Ist, Rücklesezeit und Gesamtzustand vergleichen; danach denselben Wert erneut
@@ -149,3 +158,73 @@ Die ZIP enthält die begrenzten Vergleichsaufnahmen unter
 `pending_test_observations`. Abweichende App-/Bridge-Freigaben werden nur
 dokumentiert. Insbesondere wird dadurch weder G1T-Phasenschaltung noch eine
 weitere Start-/Stoppfreigabe produktiv aktiviert.
+
+- [ ] **T19 – Bridge-Tasten und Befehlsrückmeldung:** Bei einem regulären, begleiteten
+  Ladetest die konkurrierende Steuerung berücksichtigen und bei G2T Manuell wählen.
+  Diesmal ausdrücklich **Laden starten** in der Bridge drücken, Uhrzeit notieren und
+  Ladebefehl-Rückmeldung sowie reale Leistung beobachten. Ein eventuell erforderliches
+  bekanntes Wakeup separat notieren. Danach **Laden stoppen** in der Bridge verwenden
+  und Rückmeldung/Leistung vergleichen. Unbestätigte Befehle nicht als ausgeführt
+  werten. Der nächste sichere Schritt richtet sich nach dem tatsächlichen Zustand.
+  Ein Druck im AlphaESS-Webportal prüft diese Bridge-Rückmeldung nicht.
+
+- [ ] **T20 – G2T-Komponenten-PATCH nach Installation dieses Teststands:** Bei
+  einer einzelnen `SMILE-G3-EVCT11/S` ein aktuell nicht benötigtes vorhandenes
+  Zeitfenster in HA deaktivieren und danach wieder aktivieren. Im Portal nur
+  neu laden und ablesen. Beide Rücklesebestätigungen, die unveränderten anderen
+  Fenster und den wiederhergestellten Endzustand prüfen. ZIP sichern: Der
+  Kontrollverlauf soll `settings_write_scope: wallbox_component` zeigen und die
+  PATCH-Nutzlast ausschließlich die Wurzel `evCharger` enthalten. Ein anderer
+  Umfang wird mit Grund dokumentiert; nicht durch manuelles Kürzen erzwingen.
+  Die bisherige Synchronisation wurde bereits mit dem älteren vollständigen
+  Bridge-PATCH praktisch bestätigt. T20 prüft gezielt die neue Nutzlast und wird
+  erst nach Installation des entsprechenden Teststands durchgeführt.
+
+- [ ] **T21 – Hintergrunddiagnose nach Neuinitialisierung:** Nach Installation
+  dieses Teststands die Integration regulär neu laden oder HA neu starten und
+  mindestens sechs Minuten aufzeichnen. In der ZIP den ersten optionalen
+  Diagnoseabruf und den nächsten Durchlauf vergleichen. Im normalen Betrieb
+  ohne Fehlerpause soll der Startabruf nicht mehr einen ganzen zusätzlichen
+  Fünf-Minuten-Takt kosten. Die Mindestabstände und HTTP-429-Pausen bleiben
+  verbindlich; bei einer tatsächlich gemeldeten Fehlerpause diese dokumentieren,
+  statt zusätzliche Abrufe zu erzwingen. Für den Test keine Störung erzeugen.
+
+- [ ] **T22 – Optionaler Hersteller-Energiezeitraum:** Nach Installation des
+  erweiterten Teststands **Portalenergie 7 Tage** auf der G2T-Geräteseite
+  aktivieren und bei laufender Diagnoseaufzeichnung den ersten vollständigen
+  Abruf abwarten. Zeitraum, Datumsbasis und Tageswerte mit der Herstelleransicht
+  vergleichen. Fehlende, negative oder veraltete Antworten dürfen keinen
+  Messwert erzeugen. Das ist ein rollierender Zeitraum einschließlich heute,
+  kein Gesamtzähler für das Energiedashboard. Eine Ladung ist für den ersten
+  Lesevergleich nicht erforderlich; vorhandene Daten genügen. ZIP sichern.
+- [ ] **T23 – Modellkatalog, ausdrücklicher Leseversuch:** Auf der Geräteseite
+  einmal **Modellkompatibilität diagnostisch prüfen** drücken. Es wird keine
+  erneute Geräteinstallation benötigt. Nach der Rückmeldung ZIP herunterladen:
+  `model_catalog_checks` und `diagnostic wallbox model catalog` auswerten.
+  Leere Liste, Schemaabweichung und HTTP-Fehler getrennt dokumentieren; keine
+  Variantenkennung als Firmwareversion verwenden. Bei einer Abfragepause warten,
+  nicht durch wiederholtes Drücken oder neue Anmeldungen umgehen. G1T und G2T
+  getrennt prüfen; die Antwort gibt keine zusätzlichen Steuerfunktionen frei.
+- [ ] **T24 – Hersteller-Stopp im Zeitmodus (späterer Fahrzeugtest):** Nur bei
+  einer regulär laufenden, begleiteten G2T-Ladung und berücksichtigter separater
+  Automation den offiziellen App-/Portal-Stopp vergleichen. Vorherigen Zustand,
+  Annahme, reale Leistung, spätere Zeitsteuerung und gegebenenfalls reguläres
+  Ab-/Anstecken getrennt notieren. Der Hersteller warnt vor erforderlichem
+  erneutem Anstecken. Die Bridge-Tasten werden dafür nicht freigeschaltet.
+  Keine Fehler-/Leistungsmangelzustände künstlich erzeugen und keinen Neustart
+  als vermeintlichen Wakeup auslösen. T24 ist keine Voraussetzung für die
+  rein lesenden T22/T23 und kein Beleg für G1T-Verhalten.
+
+- [ ] **T25 – Zusammenhängender API-Prüflauf ohne Fahrzeug:** Nach Installation
+  dieses Teststands das Fahrzeug vollständig abstecken und die Aufzeichnung
+  aktivieren. Auf der Geräteseite einmal **API-Prüflauf ohne Fahrzeug** drücken.
+  Währenddessen keine externen Einstellungsänderungen auslösen. Sensor
+  **API-Prüflauf** bis zum Ende beobachten und die ZIP sichern. Pro geeignetem
+  Feld müssen Ziel und Ausgangswert frisch zurückgelesen werden; nach dem Lauf
+  die ursprünglichen Portal-Einstellungen kontrollieren. Auslassungen und
+  offene Wiederherstellungen sind Ergebnisse, kein pauschal bestandener Test.
+  T25 übernimmt passende Teile von T20/T22/T23, prüft aber weder die optionale
+  Energieentität selbst noch Start/Stopp, Umbenennung oder das Ladeverhalten.
+  G1T-/Mehrfachkonfigurationen bleiben lesend. Bei Abbruch einmal erneut drücken
+  und die Rückstellung abwarten; keine Störung, HA-Abstürze oder HTTP-429-Antworten
+  künstlich herbeiführen. Erst nach bestätigter Rückstellung wieder anschließen.

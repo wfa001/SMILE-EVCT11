@@ -80,13 +80,22 @@ Der Link gilt etwa **fünf Minuten**. Er ist selbst eine temporäre Freigabe: ni
 Ab 0.6.1.3 enthält der Export die Wallboxen des jeweiligen Konto-Eintrags. Gerätekennungen werden pseudonymisiert, damit Antworten trotzdem dem gleichen Gerät zugeordnet werden können. [Technische Details](technik.md#diagnosedaten).
 
 Die zusätzliche Portalbeobachtung startet bei eingeschalteter Verlaufsaufzeichnung
-nach ungefähr 15 Sekunden und läuft anschließend alle fünf Minuten. Sie liest
+nach ungefähr 15 Sekunden und läuft anschließend ungefähr alle fünf bis fünfeinhalb
+Minuten. Ein lokaler Timer prüft die Fälligkeit alle 30 Sekunden; echte Abfragen
+bleiben mindestens 300 Sekunden auseinander. So verschiebt der erste Startabruf
+den nächsten Durchlauf nicht versehentlich um einen ganzen Fünf-Minuten-Takt. Sie liest
 Geräteinventar und – bei eindeutig passender Anlage – Fehlerlisten sowie begrenzte
 Fehlerdetails für Wallbox und Wechselrichter. Die Abfragen verwenden dieselbe
 Portal-Sitzung und sind vom Ladestatusabruf getrennt. Bei nicht unterstützten
 Zusatzquellen wird das Ergebnis in der Diagnose vermerkt; eine fehlgeschlagene
 Fehlerabfrage bedeutet keine Entwarnung. Der ZIP-Download exportiert diese
 Beobachtungen aus dem Hintergrund, ohne Fehlerquellen erneut abzufragen.
+
+`sampling_interval_seconds` in `portal-beobachtungen.json` bezeichnet den
+Mindestabstand echter Zusatzabfragen, `sampling_check_interval_seconds` den
+lokalen Prüftimer. Längere Pausen bei Fehlern und Verzögerungen durch einen
+ausgelasteten HA-Prozess bleiben möglich. Der Prüftimer selbst sendet keine
+Portal-Anfrage, solange die bestehende Fälligkeitsprüfung sie nicht erlaubt.
 
 ### Wechselrichter-Diagnose
 
@@ -150,7 +159,10 @@ unbestätigte Quelle umzustellen. Ein Firmware-Scan oder Update wird nicht ausge
 `portal-beobachtungen.json` enthält zusätzlich `pending_test_observations`, je
 Wallbox mit Empfangszeit und `observation`. Bei unverändertem Zustand entsteht
 höchstens eine Vergleichsaufnahme pro Minute; Status-, Quellen- oder
-Konfigurationslesewechsel werden zusätzlich erfasst. Auch bei fehlgeschlagener
+Konfigurationslesewechsel werden zusätzlich erfasst. Änderungen an Freigaben,
+Zeiten, Modus und Strom der vorhandenen Zeitfenster sowie Ladeeinstellung und
+Phasenwahl lösen ebenfalls eine Aufnahme aus. Dafür werden keine zusätzlichen
+API-Abfragen gesendet. Auch bei fehlgeschlagener
 Konfiguration können vorhandene Statuswerte beobachtet werden, ausdrücklich mit
 `configuration_read_ok: false`, ohne das letzte gültige Feldschema zu löschen.
 
@@ -167,7 +179,11 @@ Konfiguration können vorhandene Statuswerte beobachtet werden, ausdrücklich mi
 - **Zeitfenster und Abfragen:** Empfangene/erwartete Anzahl, aktive Fenster,
   Konflikte und Live-Wiederholungsmetadaten helfen bei der nächsten Auswertung.
   Vorhandene Schutzprüfungen für unvollständige Listen bleiben bestehen.
-- **Offene Quellen:** Legacy-Sitzungsenergie, Cloud-Umbenennung, EV1–EV4-Firmware
+- **Portalname:** Ausdrückliche Umbenennungsaufträge und ihr Rückleseergebnis
+  stehen als `portal_name_feedback` im Kontrollverlauf. Namen werden
+  pseudonymisiert, auch wenn sie in einer Fehlermeldung wiederholt werden.
+  HTTP-Annahme allein bestätigt den neuen Namen nicht.
+- **Offene Quellen:** Legacy-Sitzungsenergie, EV1–EV4-Firmware
   und Teilstrukturen bleiben ausdrücklich als ungeprüfte Tests gekennzeichnet.
   Eine Bridge-ZIP kann keine Antworten eines nicht abgefragten App-Endpunkts
   ersetzen. Dafür kann zusätzlich ein regulärer App-Mitschnitt erforderlich sein.
@@ -182,6 +198,153 @@ Für neue G1T-/G2T-Vergleiche möglichst mindestens zehn Minuten einer laufenden
 Ladung sowie Einstecken, Start und Stopp aufzeichnen. Unbekannte API-Felder bleiben
 in den bereinigten Antworten erhalten. Ein empfangenes Fähigkeitsflag allein
 schaltet keine neue Bedienfunktion frei. [Befunde und konkrete Tests](development/APP_API_FINDINGS.md).
+
+Vor einem tatsächlichen G2T-Einstellungs-PATCH enthält der Kontrollverlauf
+`settings_write_scope`. `wallbox_component` bezeichnet den belegten Einzel-G2T-
+Schreibumfang; `full_configuration` mit festem `reason` erklärt, warum für eine
+abweichende Struktur der bisherige Umfang verwendet wird. Der Eintrag ist nur
+die Auswahl der Nutzlast und keine Annahme- oder Ausführungsbestätigung.
+Bei unveränderten Sollwerten wird kein neuer Schreibumfangseintrag erzeugt.
+Diese Metadaten enthalten keine Namen, Seriennummern oder Einstellungswerte.
+
+### Ladeberichte: fehlend, verzögert oder aus dem Cache
+
+Unter `charge_report.retrieval` nennt die Diagnose den letzten tatsächlichen
+Abrufversuch, den letzten erfolgreichen Abruf, das Alter des gespeicherten
+Berichtsstands und die verbleibende Cache-Laufzeit. Altersangaben sind Sekunden
+seit dem jeweiligen Ereignis im laufenden Bridge-Prozess; vor dem ersten Abruf
+bleiben sie `null`. Ein Cache-Treffer setzt diese Altersangaben nicht zurück.
+
+`last_request_result` unterscheidet `not_requested`, `pending`, `received`,
+`unexpected_shape`, `request_failed` und `cancelled`. `received` kann auch eine
+gültige leere Liste sein. Ein fehlgeschlagener Abruf kann einen älteren Cache
+zurücklassen; der bleibt über sein Alter als solcher erkennbar. Eine unerwartete
+Antwortstruktur gilt nicht als erfolgreich bestätigte leere Berichtsliste.
+Die bisherige Abruf-, Cache- und Fehlerbehandlung bleibt erhalten.
+
+`today_report_state: no_report_for_day` bedeutet weiterhin nur, dass im
+vorliegenden Stand kein Bericht mit heutigem Beginn vorhanden ist. Es ist kein
+Nachweis einer ausgebliebenen Ladung. Berichte können erst am Folgetag gebündelt
+erscheinen. Eine verbleibende Cache-Laufzeit von 0 bedeutet nur, dass der nächste
+reguläre Abruf den Cache nicht wiederverwenden darf, nicht automatisch einen
+Fehler. Es entstehen keine zusätzlichen API-Abfragen und keine neuen
+Energiequellen. Die neuen Metadaten enthalten keine Berichtszeiten,
+Energiemengen, Namen oder Gerätekennungen.
+
+## Automatischer API-Prüflauf ohne Fahrzeug
+
+Der Teststand ergänzt auf der Home-Assistant-Geräteseite den Diagnoseknopf
+**API-Prüflauf ohne Fahrzeug** und den Sensor **API-Prüflauf**. Damit lassen sich
+mehrere Portal- und Einstellungsvergleiche in einem Lauf aufzeichnen. Der erste
+reale Durchlauf in Home Assistant steht noch aus; die bisherigen Prüfungen
+verwenden einen simulierten Portalserver.
+
+1. Auto vollständig abstecken und die Option zur API-Verlaufsaufzeichnung
+   einschalten. Eine Portal-Anmeldung muss verfügbar sein.
+2. In HA **Einstellungen → Geräte & Dienste → AlphaESS Wallbox Bridge → Gerät**
+   öffnen und **API-Prüflauf ohne Fahrzeug** einmal drücken.
+3. Während des Laufs das Fahrzeug nicht anschließen und App-/Portal-Einstellungen
+   nicht parallel ändern. Neue Schreibaufträge der Bridge für diese Wallbox
+   werden währenddessen abgelehnt; vor dem Lauf wartende Aufträge werden
+   anschließend nicht verspätet ausgeführt. Externe Steuerungen kann die Bridge
+   nicht sperren. Der Lauf ist auf acht Minuten begrenzt; eine laufende
+   Übertragung und die abschließende Rückstellungsprüfung können nachlaufen.
+4. Bei Bedarf denselben Knopf erneut drücken: abbrechen und Wiederherstellung
+   prüfen. Integration und Netzwerk dafür eingeschaltet lassen.
+5. Den Sensor **API-Prüflauf**, insbesondere **Wiederherstellung**, **Grund** und
+   **Schritte**, prüfen. Danach die Diagnose-ZIP herunterladen. Die Auswertung
+   benötigt keine weiteren manuellen Einstellungswechsel.
+
+| Prüfbereich | Was automatisch geschieht |
+| --- | --- |
+| Zuordnung und Quellen | Frische ESS-Konfiguration, Wallboxdetails, Live-Status sowie bekannte Strategieantworten lesen |
+| Energie | Sieben Tage, laufenden Monat und laufendes Jahr vergleichen; Monats- und Jahresdimension für begrenzte Zeiträume lesen |
+| Noch unbestätigte Variante | `HOUR` als ausdrücklich experimentellen Leseparameter versuchen; Antwort oder Ablehnung aufzeichnen |
+| Leistung | Tagesverlauf mit Fünf-Minuten-Intervall und vorhandener Anlagen-/HA-Zeitzone lesen, einschließlich Sommerzeitgrenzen |
+| Modellkatalog | Bestehende ausdrückliche Katalogabfrage, falls für diese Zuordnung in der letzten Stunde noch nicht versucht |
+| Geeignete einzelne G2T | Vorhandene Fenster einzeln aus-/einschalten, passende bestehende Modi oder Stromwerte vergleichen, vorhandene Phasenwahl und unterstützte Kabelverriegelung umstellen und jeweils zurückstellen |
+
+Aktive Versuche sind auf eine eindeutig zugeordnete einzelne
+`SMILE-G3-EVCT11/S` mit zurückgemeldetem G2T-Layout und `STANDALONE` beschränkt.
+Das Portal muss wiederholt frisch **Nicht angeschlossen**, Entriegelung und
+0 W melden. Ohne passende Voraussetzungen bleibt der Lauf lesend und nennt
+den Grund. G1T erhält durch diesen Knopf keine Phasenschaltung oder anderen
+neuen Schreibzugriff. Geprüft werden ausschließlich bereits vorhandene Felder;
+der Lauf erzeugt keine fehlenden allgemeinen Modus-/Stromfelder und schaltet
+auch nicht das letzte aktive Zeitfenster aus.
+
+Vor jedem Schreibversuch wird das vollständige Ausgangsobjekt lokal in der
+HA-Speicherung gesichert. Dann wird genau ein Feld verändert, frisch
+zurückgelesen, zurückgesetzt und erneut zurückgelesen. **`original_read_back`**
+bedeutet, dass die ursprünglichen Portalwerte wieder gelesen wurden. Es beweist
+keine physische Ausführung durch Wallbox oder Fahrzeug. HTTP 200 allein
+bestätigt weder eine neue Gerätefunktion noch eine erfolgreiche Rückstellung.
+
+Bei **Wiederherstellung prüfen** / **`not_confirmed`** das Auto noch nicht
+anschließen und die Einstellungen kontrollieren. Die Sicherung bleibt lokal
+erhalten. Derselbe Knopf versucht beim nächsten Druck zunächst ausschließlich
+die Wiederherstellung. Auch nach einem HA-Neustart wird nur diese offene
+Wiederherstellung versucht, niemals ein neuer vollständiger Test. Ein weiterhin
+angeschlossenes Fahrzeug, eine Portal-Sperre oder ein abweichender Fremdwert
+verhindert das automatische Zurückschreiben. Fremde Änderungen werden nicht
+mit der Sicherung überschrieben. Nach einem unklaren Auftrag ohne sichtbare
+Änderung wird die ursprüngliche Antwort erst nach mindestens zwei Minuten
+erneut als Abschluss geprüft; bei HTTP 429 gilt eine Pause von 15 Minuten.
+Lässt sich der Ausgangszustand nicht bestätigen, bleibt die Meldung offen.
+
+Der Knopf probiert keine beliebigen der mehreren hundert App-APIs durch.
+Er verändert weder Installationsstrom, Rechte, Zuordnung, Firmware noch
+Ladeeinstellung und sendet weder Reset noch START/STOP. Die lokale Sicherung
+kann eine ausgefallene Cloud nicht ersetzen. Bestehende Ladeautomationen sind
+ein separater Bestandteil; deren YAML wird durch den Prüflauf nicht bearbeitet.
+
+Die ZIP enthält die Ergebnisse in `portal-beobachtungen.json` unter
+`automatic_checks`, Fortschrittsereignisse im Bridge-Verlauf und bereinigte
+Request-/Antwortbelege im API-/Steuerungsverlauf. Originale Gerätekennungen
+und private Werte bleiben nach den bestehenden Exportregeln bereinigt; die
+unbereinigte Rückstellungsdatei wird nicht in die ZIP übernommen. Der letzte
+Status ist laufzeitgebunden, die aufgezeichneten Ereignisse liegen im lokalen
+24-Stunden-Verlauf. Deshalb die ZIP nach dem Lauf sichern.
+
+## Modellkatalog gezielt prüfen
+
+Die neue Diagnoseaktion **Modellkompatibilität diagnostisch prüfen** steht auf
+der Wallbox-Geräteseite bereit. Bei aktiver Diagnoseaufzeichnung führt ein Druck
+genau einen GET auf den in APK 7.4.14 belegten Modellkatalog aus, mit den bereits
+zugeordneten Wallbox-/Wechselrichterkennungen. Es ist keine neue Installation
+und keine Eingabe weiterer Seriennummern erforderlich. Keine Timer-Abfrage:
+höchstens ein ausdrücklicher Versuch je Zuordnung und Stunde im laufenden
+Integrationsabschnitt. Während einer laufenden optionalen Diagnose oder einer
+HTTP-429-Pause wartet die Aktion. Eine abgelehnte optionale Quelle wird nicht
+als falsches Kontopasswort gewertet; es gibt keinen automatischen zweiten Versuch.
+
+Nach dem Druck und der Rückmeldung die erweiterte ZIP herunterladen. Unter
+`model_catalog_checks` in `portal-beobachtungen.json` stehen Ergebnis, rohe
+bereinigte Antwort und Schemaprüfung. Das API-Ereignis heißt
+`diagnostic wallbox model catalog`. Eine leere oder mehrdeutige Liste beweist
+weder einen Defekt noch eine sichere Gerätefreigabe. `version` ist eine
+Katalog-/Variantenangabe, keine nachgewiesene aktuelle Wallbox-Firmwareversion.
+Die Aktion installiert, entbindet oder verschiebt kein Gerät und ändert weder
+Modellerkennung noch Stromgrenzen oder Steuerfreigaben. Der erste reale
+Lesevergleich mit der Bridge-Sitzung steht noch aus.
+
+## Datierte Portalenergie
+
+Die bereits vorhandene Quelle `energy_seven_days` ergänzt eine Prüfung unter
+`validation`: genau sieben passende Kalenderdaten, eindeutige Datumszuordnung,
+endliche nichtnegative Zahlen und passende `summary.evCharger`-Summe. Fehlend,
+`null`, ungültig und gemeldete Null bleiben unterscheidbar. Rohe Antworten werden
+nicht verändert. `response_request_params` gehört zur tatsächlich gespeicherten
+Antwort; `request_params` kann nach einem gescheiterten neueren Abruf abweichen.
+Die Kalendergrenzen und die Datumsbasis sind vermerkt. Alte Antworten bekommen
+durch einen fehlgeschlagenen Abruf kein neues Empfangsdatum.
+
+Der optionale G2T-Sensor **Portalenergie 7 Tage** verwendet nur einen frischen,
+vollständigen Zeitraum und den gemeldeten Summenwert; keine Ersatzenergie und
+keine nachträgliche Befüllung von HA-Statistiken. Nach deaktivierter Aufzeichnung,
+Entladen, Zuordnungs- oder Datumswechsel ist eine passende neue Antwort nötig.
+Die bisher beobachteten vorübergehenden Datumslücken um Mitternacht und negativen
+Herstellerwerte werden damit nicht als erfolgreiche Nullmessung verdeckt.
 
 ## Datenschutz und Weitergabe
 

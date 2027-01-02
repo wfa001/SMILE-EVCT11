@@ -42,7 +42,7 @@ from .const import (
 )
 from .coordinator import AlphaESSWallboxCoordinator
 from .diagnostics_archive import DiagnosticsArchiveView, DiagnosticsDownloadView
-from .portal_observations import PortalObservations, SAMPLE_INTERVAL_SECONDS
+from .portal_observations import PortalObservations, SAMPLE_CHECK_INTERVAL_SECONDS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -54,6 +54,7 @@ PLATFORMS: list[Platform] = [
     Platform.NUMBER,
     Platform.SWITCH,
     Platform.TIME,
+    Platform.TEXT,
 ]
 
 
@@ -184,6 +185,20 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         hass.config_entries.async_update_entry(entry,
             data={**entry.data, 'wallboxes': bindings}, title='AlphaESS Wallbox Bridge')
         hass.data.setdefault(DOMAIN, {})[entry.entry_id] = root
+        def observations_changed():
+            for co in boxes.values():
+                co.async_update_listeners()
+
+        observer = PortalObservations(parent, lambda: {
+            sn: co.api._system_serial for sn, co in boxes.items() if not co.api._binding_missing},
+            today=lambda: dt_util.now().date(), on_change=observations_changed)
+        for co in boxes.values():
+            co.portal_observer = observer
+            if co.last_update_success:
+                try:
+                    observer.observe_wallbox(co.data or {}, co.api)
+                except Exception:
+                    history.record("bridge", event="portal_field_observation_failed")
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
         for sn, co in boxes.items():
             if not bindings[sn].get('missing'):
@@ -193,12 +208,21 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
 
         async def rediscover(_now):
             try:
+                name_revisions = {sn: getattr(co.api, '_portal_name_write_revision', 0)
+                                  for sn, co in boxes.items()}
                 result = resolve_assignments(await discover(parent), entry.data.get('assignment_overrides', {}))
                 new = exclude_owned(merge_bindings(entry.data, result['found']),
                                     hass.config_entries.async_entries(DOMAIN), entry.entry_id)
                 for sn, co in boxes.items():
                     if sn in new and (profile := co.api.wallbox_generation(co.data)):
                         new[sn]['profile'] = profile
+                    if sn in new and name_revisions[sn] != getattr(co.api, '_portal_name_write_revision', 0):
+                        # A scan begun before/during an explicit rename must
+                        # not overwrite the subsequently verified cloud name.
+                        latest = entry.data.get('wallboxes', {}).get(sn, {})
+                        new[sn].pop('portal_name', None)
+                        if 'portal_name' in latest:
+                            new[sn]['portal_name'] = latest['portal_name']
                 # Preserve explicit resolutions unless the API contradicts them.
                 for sn in result['ambiguous']:
                     if sn in new:
@@ -233,25 +257,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
             await async_setup_dashboard(hass, entry, root)
         except Exception:
             _LOGGER.exception("Managed dashboard unavailable; wallbox integration remains active")
-        def observations_changed():
-            for co in boxes.values():
-                co.async_update_listeners()
-
-        observer = PortalObservations(parent, lambda: {
-            sn: co.api._system_serial for sn, co in boxes.items() if not co.api._binding_missing},
-            today=lambda: dt_util.now().date(), on_change=observations_changed)
-        for co in boxes.values():
-            co.portal_observer = observer
-            if co.last_update_success:
-                try:
-                    observer.observe_wallbox(co.data or {}, co.api)
-                except Exception:
-                    history.record("bridge", event="portal_field_observation_failed")
         entry.async_on_unload(observer.stop)
         entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, lambda _event: observer.stop()))
         entry.async_on_unload(async_call_later(hass, 15, observer.async_sample))
         entry.async_on_unload(async_track_time_interval(
-            hass, observer.async_sample, timedelta(seconds=SAMPLE_INTERVAL_SECONDS)))
+            hass, observer.async_sample, timedelta(seconds=SAMPLE_CHECK_INTERVAL_SECONDS)))
         return True
     except Exception as err:
         for co in boxes.values():

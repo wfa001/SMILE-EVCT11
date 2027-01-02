@@ -419,6 +419,13 @@ def build_wallbox_views(box: WallboxDashboard, *, prefix: str = "",
         schedule["sections"].append(_section([_note("Für dieses Profil sind noch keine bestätigten Zeitfensterdaten verfügbar.")]))
 
     options = [_heading("Wallbox-Einstellungen", "mdi:tune")]
+    if entity := e.get('portal_name_edit'):
+        options.append({'type': 'entities', 'show_header_toggle': False,
+                        'entities': [{'entity': entity, 'name': 'Name im AlphaESS-Portal'}]})
+        options.append(_help('Portalname ändern erklärt',
+            'Ändert den gemeinsamen Namen in AlphaESS-App und Webportal. '
+            'Die Bridge liest den Namen zur Bestätigung zurück. '
+            'Lokale Home-Assistant-Gerätenamen und Entitäts-IDs bleiben erhalten.'))
     for key, name, feature in (("gun_line_self_lock_enabled", "Kabel-Selbstverriegelung", "toggle"),
                                ("household_current", "Hausstrom-Einstellung", None),
                                ("installer_control_allowed", "Installateursteuerung erlaubt", None)):

@@ -4,13 +4,18 @@ from __future__ import annotations
 import asyncio
 import copy
 from datetime import datetime, timedelta, timezone
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 import re
 import time
 
 from .device_fault_codes import describe_site_fault, device_code_candidate, SITE_FAULT_SOURCE
 from .research_diagnostics import research_observation
+from .portal_energy import daily_energy_series, energy_window, model_catalog_shape
 
 SAMPLE_INTERVAL_SECONDS = 300
+# Check eligibility more often than we read. The separate 15-second startup
+# read must not make a fixed 300-second tick miss its deadline and wait 600s.
+SAMPLE_CHECK_INTERVAL_SECONDS = 30
 _MAX_SITES = 4
 _MAX_DETAILS = 3
 _MAX_FAULT_HISTORY = 32
@@ -165,12 +170,19 @@ class PortalObservations:
     require a separately verified session and are deliberately not probed.
     """
 
-    def __init__(self, api, bindings, *, clock=time.monotonic, today=None, on_change=None):
+    def __init__(self, api, bindings, *, clock=time.monotonic, today=None, now=None, on_change=None):
         self.api, self.bindings, self._clock = api, bindings, clock
         self._today = today or (lambda: datetime.now(timezone.utc).date())
+        self._now = now or (lambda: datetime.now(timezone.utc))
+        self._energy_zones = {}
+        self._model_checks = {}
+        self._model_probe = None
+        self._test_running = False
+        self.automatic_checks = {}
         self._running = None
         self._stopped = False
         self._next_sample = 0.0
+        self._optional_pause_until = 0.0
         self._unsupported_until = {}
         self._wallboxes = {}
         self._sample = {"result": "not_sampled"}
@@ -182,14 +194,103 @@ class PortalObservations:
         self._stopped = True
         if self._running is not None:
             self._running.cancel()
+        if self._model_probe is not None:
+            self._model_probe.cancel()
 
     def snapshot(self):
-        return copy.deepcopy({"revision": 5, "sampling_interval_seconds": SAMPLE_INTERVAL_SECONDS,
+        return copy.deepcopy({"revision": 6, "sampling_interval_seconds": SAMPLE_INTERVAL_SECONDS,
+                              "sampling_check_interval_seconds": SAMPLE_CHECK_INTERVAL_SECONDS,
                               "optional_reads": self._sample, "wallboxes": self._wallboxes,
                               "pending_test_observations": self._research,
+                              "model_catalog_checks": self._model_checks,
+                              "automatic_checks": self.automatic_checks,
                               "legacy_app_sources": "not_probed_session_not_verified",
                               "firmware_sources": "generic_service_found_wallbox_target_not_verified_not_probed",
                               "wallbox_reset": "not_verified_no_control_exposed"})
+
+    def energy_date_context(self, sn):
+        binding = self.bindings().get(sn)
+        system, zone = self._energy_zones.get(sn, (None, None))
+        if binding and _serial(binding) == system and zone:
+            return {"request_params": energy_window(self._now().astimezone(ZoneInfo(zone)).date()),
+                    "timezone": zone, "date_basis": "verified_ess_configuration"}
+        return {"request_params": energy_window(self._today()), "timezone": None,
+                "date_basis": "home_assistant_timezone_fallback"}
+
+    def energy_context(self, sn, inverter):
+        """A rolling period, not a cumulative meter or a session counter."""
+        result = {"quality": "not_sampled", "value": None, "days": [], "observed_at": None,
+                  **self.energy_date_context(sn)}
+        if _serial(self.bindings().get(sn)) != _serial(inverter) or not inverter:
+            return {**result, "quality": "binding_changed"}
+        for row in self._sample.get("wallbox_readbacks", []):
+            if row.get("sn") != sn or _serial(row.get("system_serial")) != _serial(inverter):
+                continue
+            source = row["sources"].get("energy_seven_days", {})
+            result["observed_at"] = source.get("observed_at")
+            if source.get("response_request_params") != result["request_params"]:
+                return {**result, "quality": "period_changed"}
+            result.update(daily_energy_series(source.get("response"), result["request_params"]))
+            try:
+                age = (self._now() - datetime.fromisoformat(result["observed_at"])).total_seconds()
+                fresh = 0 <= age <= SAMPLE_INTERVAL_SECONDS + SAMPLE_CHECK_INTERVAL_SECONDS + 30
+            except (TypeError, ValueError):
+                fresh = False
+            if source.get("result") != "received" or not fresh:
+                result.update(quality="not_current", value=None)
+            break
+        if self._stopped or not self.api.history.enabled:
+            result.update(quality="recording_disabled_or_stopped", value=None)
+        return result
+
+    async def async_check_models(self, sn, inverter):
+        """One explicit, bounded catalog GET; never called by the timer."""
+        if (self._stopped or not self.api.history.enabled
+                or getattr(self.api, "_authentication_error", None) is not None):
+            return "paused"
+        if (self._running is not None or self._model_probe is not None or self._test_running
+                or self._clock() < self._optional_pause_until):
+            return "wait_for_diagnostic_pause"
+        bindings = self.bindings()
+        if (len(bindings) > _MAX_WALLBOXES or not inverter
+                or any(not isinstance(value, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", value)
+                       for value in (sn, inverter))
+                or _serial(bindings.get(sn)) != _serial(inverter)):
+            return "invalid_binding"
+        previous = self._model_checks.get(sn, {})
+        if (previous.get("system_serial") == inverter
+                and self._clock() - previous.get("attempt_monotonic", float("-inf")) < 3600):
+            return "hourly_limit"
+        row = {"system_serial": inverter, "attempted_at": _stamp(),
+               "attempt_monotonic": self._clock(), "result": "collecting"}
+        # Retain only currently bound devices, bounded by the account limit.
+        self._model_checks = {key: value for key, value in self._model_checks.items() if key in bindings}
+        self._model_checks[sn] = row
+        self._model_probe = asyncio.current_task()
+        try:
+            async with asyncio.timeout(10):
+                payload = await self.api._async_get("/support-hub/charging/pile/match",
+                    params={"sysSn": inverter, "chargingPileSn": sn},
+                    step="diagnostic wallbox model catalog", supplemental=True)
+            if _serial(self.bindings().get(sn)) != _serial(inverter):
+                row["result"] = "binding_changed"
+            else:
+                shape = model_catalog_shape(payload)
+                row.update(result="received" if shape["schema_matches_app"] else "unexpected_schema",
+                           response=payload, validation=shape, observed_at=_stamp())
+        except Exception as err:
+            row.update(result="request_failed", http_status=getattr(err, "status", None),
+                       error_type=type(err).__name__)
+            if row["http_status"] == 429:
+                self._next_sample = self._clock() + 900
+                self._optional_pause_until = self._next_sample
+        finally:
+            if row["result"] == "collecting":
+                row["result"] = "interrupted"
+            self._model_probe = None
+            if self._on_change is not None and not self._stopped:
+                self._on_change()
+        return row["result"]
 
     def inverter_context(self, wallbox_sn, inverter_sn):
         sample = self._sample
@@ -206,16 +307,51 @@ class PortalObservations:
         if not sn:
             return
         configuration = data.get('configuration')
+        if isinstance(configuration, dict) and data.get('configuration_read_ok', True):
+            basic = configuration.get('basic')
+            basic = basic if isinstance(basic, dict) else {}
+            self._energy_zones.pop(sn, None)
+            zone = basic.get('timezone')
+            if (_serial(basic.get('sysSn')) == _serial(self.bindings().get(sn))
+                    and basic.get('sysSn') and isinstance(zone, str)):
+                try:
+                    ZoneInfo(zone)
+                    self._energy_zones[sn] = (_serial(basic['sysSn']), zone)
+                except (ValueError, ZoneInfoNotFoundError):
+                    pass
         wallbox = api._find_wallbox_data(configuration, sn) if isinstance(configuration, (dict, list)) else {}
         wallbox = wallbox or {}
         status = data.get('wallbox_status')
         state = status.get('status') if isinstance(status, dict) else None
-        signature = (state, data.get('configuration_read_ok', True), data.get('wallbox_status_source'))
+        profile = next((p for p in ('g2T', 'g1T') if isinstance(wallbox.get(p), dict)), None)
+        settings = wallbox.get(profile, {})
+        # Record short external setting changes even when status/schema stay
+        # identical. Use only a bounded whitelist; never arbitrary names/IDs.
+        scalar = lambda value: value if type(value) in (bool, int, float) else None
+        clock_value = lambda value: value if isinstance(value, str) and re.fullmatch(r'\d{2}:\d{2}', value) else None
+        periods = settings.get('timePeriods')
+        setting_signature = (
+            scalar(settings.get('chargeStrategy')), scalar(settings.get('obcPhase')),
+            scalar(settings.get('chargeMode')), scalar(settings.get('chargeCurrent')),
+            tuple(tuple(scalar(period.get(key)) for key in ('isEnable', 'chargeMode', 'chargeCurrent'))
+                  + tuple(clock_value(period.get(key)) for key in ('startTime', 'endTime'))
+                  for period in periods[:3] if isinstance(period, dict))
+            if isinstance(periods, list) else None,
+        )
+        signature = (state, data.get('configuration_read_ok', True),
+                     data.get('wallbox_status_source'), setting_signature)
         previous_time, previous_state = self._research_last.get(sn, (float('-inf'), None))
         if self._clock() - previous_time >= 60 or signature != previous_state:
             research = research_observation(wallbox, data.get('system'), status,
                 source=data.get('wallbox_status_source'), configuration_ok=bool(wallbox) and data.get('configuration_read_ok', True),
                 poll_context=poll_context)
+            name_result = getattr(api, 'portal_name_result', {})
+            if name_result.get('verified') is True:
+                research['pending_tests']['portal_rename'] = (
+                    'explicit_write_and_readback_verified' if name_result.get('accepted') is True
+                    else 'readback_matches_no_write_needed')
+            elif name_result.get('accepted') is True:
+                research['pending_tests']['portal_rename'] = 'write_accepted_readback_not_confirmed'
             self._research[sn] = {'observed_at': _stamp(), 'observation': research}
             self._research_last[sn] = (self._clock(), signature)
             history.record('bridge', event='pending_test_observation', wallbox_serial=sn, observation=research)
@@ -239,7 +375,7 @@ class PortalObservations:
     async def async_sample(self, _now=None):
         """Bound the optional reads; an error cannot abort a charging refresh."""
         history = self.api.history
-        if (self._stopped or not history.enabled or self._running is not None
+        if (self._stopped or not history.enabled or self._running is not None or self._model_probe is not None or self._test_running
                 or self._clock() < self._next_sample):
             return
         # A diagnostic timer must not restart a rejected authentication flow.
@@ -263,6 +399,7 @@ class PortalObservations:
                             "error_type": type(err).__name__, "http_status": getattr(err, "status", None)}
             if getattr(err, "status", None) == 429:
                 self._next_sample = self._clock() + 900
+                self._optional_pause_until = self._next_sample
             history.record("bridge", event="portal_observation_sample", result="request_failed",
                            error_type=type(err).__name__, http_status=getattr(err, "status", None))
         finally:
@@ -415,24 +552,27 @@ class PortalObservations:
             return
         previous = {row["sn"]: row for row in self._sample.get("wallbox_readbacks", [])}
         rows = self._sample["wallbox_readbacks"] = []
-        end = self._today()
-        energy_params = {"startDate": (end - timedelta(days=6)).isoformat(),
-                         "endDate": end.isoformat(), "dimension": "DAY"}
         sources = (
             ("details", "", None, "diagnostic wallbox details"),
             ("charge_strategy", "/charge-strategy", None, "diagnostic wallbox charge strategy"),
             ("advanced_strategy", "/advanced-strategy", None, "diagnostic wallbox advanced strategy"),
-            ("energy_seven_days", "/energy", energy_params, "diagnostic wallbox energy"),
+            ("energy_seven_days", "/energy", None, "diagnostic wallbox energy"),
         )
         for sn in sorted(bindings):
             if not isinstance(sn, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", sn):
                 self._sample["wallbox_reads_result"] = "invalid_wallbox_identifier"
                 return
-            old_sources = previous.get(sn, {}).get("sources", {})
-            row = {"sn": sn, "sources": copy.deepcopy(old_sources)}
+            old_row = previous.get(sn, {})
+            old_sources = (old_row.get("sources", {})
+                           if _serial(old_row.get("system_serial")) == _serial(bindings[sn]) else {})
+            row = {"sn": sn, "system_serial": bindings[sn], "sources": copy.deepcopy(old_sources)}
             rows.append(row)
             for key, suffix, params, step in sources:
                 observation = row["sources"].setdefault(key, {})
+                if key == "energy_seven_days":
+                    date_context = self.energy_date_context(sn)
+                    params = date_context["request_params"]
+                    observation.update(date_context)
                 observation["request_params"] = params
                 cooldown_key = ("wallbox", sn, key)
                 if self._unsupported_until.get(cooldown_key, 0) > self._clock():
@@ -443,6 +583,9 @@ class PortalObservations:
                     payload = await self.api._async_get(f"/internal/v1/ev-charger/{sn}{suffix}",
                         params=params, step=step, supplemental=True)
                     observation.update(response=payload, observed_at=_stamp(), result="received", http_status=200)
+                    if key == "energy_seven_days":
+                        observation['response_request_params'] = copy.deepcopy(params)
+                        observation['validation'] = daily_energy_series(payload, params)
                 except Exception as err:
                     status = getattr(err, "status", None)
                     observation.update(result="request_failed", http_status=status, error_type=type(err).__name__)

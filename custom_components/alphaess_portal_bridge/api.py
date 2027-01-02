@@ -72,6 +72,10 @@ class WallboxCommandUnconfirmed(PortalConnectionError):
     """The command POST may have reached the portal without a usable result."""
 
 
+class PortalNameUnconfirmed(PortalConnectionError):
+    """A name write was accepted, but a matching fresh read is unavailable."""
+
+
 def _serialize_settings_write(method):
     """Serialize settings updates; coalesce only queued current-only requests.
 
@@ -83,6 +87,9 @@ def _serialize_settings_write(method):
 
     @wraps(method)
     async def wrapped(self, *args, **kwargs):
+        test_epoch = getattr(self, '_automatic_test_epoch', 0)
+        if getattr(self, '_automatic_test_active', False):
+            raise ValueError('Automatischer API-Prüflauf aktiv; Einstellungsauftrag später erneut anfordern.')
         request_id = None
         if (
             method.__name__ == "async_update_wallbox_settings"
@@ -96,6 +103,9 @@ def _serialize_settings_write(method):
             request_id = self._charge_current_request_id
 
         async with self._settings_write_lock:
+            if (getattr(self, '_automatic_test_active', False)
+                    or test_epoch != getattr(self, '_automatic_test_epoch', 0)):
+                raise ValueError('Einstellungsauftrag durch API-Prüflauf unterbrochen; bitte erneut anfordern.')
             if (
                 request_id is not None
                 and request_id != self._charge_current_request_id
@@ -104,10 +114,14 @@ def _serialize_settings_write(method):
                 # Only drop a request which never began its portal transaction.
                 return
             self._settings_request_context = (method.__name__, args, kwargs)
+            if method.__name__ == 'async_rename_wallbox':
+                self._portal_name_write_revision = getattr(self, '_portal_name_write_revision', 0) + 1
             try:
                 return await method(self, *args, **kwargs)
             finally:
                 self._settings_request_context = None
+                if method.__name__ == 'async_rename_wallbox':
+                    self._portal_name_write_revision += 1
 
     return wrapped
 
@@ -137,6 +151,8 @@ class AlphaESSPortalApi:
         self.command_feedback = ChargeCommandFeedback()
         self._command_lock = asyncio.Lock()
         self._settings_request_context = None
+        self.portal_name_result = {'state': 'Keine Umbenennung erfasst',
+                                   'accepted': None, 'verified': False}
         self._username = config[CONF_USERNAME]
         self._password = config[CONF_PASSWORD]
         self._system_serial = config.get(CONF_SYSTEM_SERIAL, "")
@@ -149,6 +165,10 @@ class AlphaESSPortalApi:
         self._report_items_cache: list[dict[str, Any]] = []
         self._report_cache_until = 0.0
         self._report_cache_date: str | None = None
+        self._report_fetch_state = "not_requested"
+        self._report_last_attempt_monotonic: float | None = None
+        self._report_last_success_monotonic: float | None = None
+        self._report_cache_fetched_monotonic: float | None = None
         self._energy_site: str | None = None
         self._energy_site_until = 0.0
         self._site_energy: tuple[str, float] | None = None
@@ -161,6 +181,68 @@ class AlphaESSPortalApi:
     ) -> None:
         """Register a non-blocking UI refresh notification after PATCH."""
         self._settings_written_callback = callback
+
+    def _record_portal_name_result(self, state, *, accepted=None, verified=False):
+        self.portal_name_result = {'state': state, 'accepted': accepted, 'verified': verified}
+        if history := getattr(self, 'history', None):
+            history.record('control', event='portal_name_feedback', **self.portal_name_result)
+
+    @_serialize_settings_write
+    async def async_rename_wallbox(self, name: str) -> str:
+        """Change only this charger's cloud nickname, then verify a fresh GET.
+
+        This is the official device page's basic-info PUT, never an ESS PATCH.
+        No automatic retry of an uncertain write; HA identities stay unchanged.
+        """
+        self._record_portal_name_result('Wird geprüft')
+        if (not isinstance(name, str) or not name.strip()
+                or not all(c.isprintable() for c in name)
+                or len(name.strip()) > 32
+                or len(name.strip().encode('utf-16-le')) > 64):
+            self._record_portal_name_result('Übertragung abgelehnt', accepted=False)
+            raise ValueError('Der Portalname muss 1 bis 32 Zeichen enthalten')
+        name = name.strip()
+        serial = self._wallbox_serial
+        if (getattr(self, '_binding_missing', False) or not isinstance(serial, str)
+                or not re.fullmatch(r'[A-Za-z0-9_-]+', serial)):
+            self._record_portal_name_result('Übertragung abgelehnt', accepted=False)
+            raise ValueError('Keine eindeutige Wallboxzuordnung verfügbar')
+        history = getattr(self, 'history', None)
+        if history and (remember := getattr(history, 'add_private_context', None)):
+            remember({'nickName': name})
+        try:
+            before = await self._async_get(f'/internal/v1/ev-charger/{serial}',
+                                          step='wallbox rename details')
+            if (not isinstance(before, dict) or before.get('sn') != serial
+                    or before.get('model') not in {'SMILE-EVCT11', 'SMILE-G3-EVCT11/S'}
+                    or (before.get('sysSn') is not None and before['sysSn'] != self._system_serial)):
+                raise ValueError('Wallboxzuordnung vor Umbenennung nicht bestätigt')
+            if before.get('nickName') == name:
+                self._record_portal_name_result('Bereits im Portal gesetzt', verified=True)
+                return name
+            self._record_portal_name_result('Wird gesendet')
+            await self._async_authenticated_put(f'/internal/v1/device/{serial}/basic-info',
+                {'nickName': name, 'platform': 'chargingPile'}, step='wallbox portal name')
+        except (AuthenticationError, PortalConnectionError, ValueError, asyncio.CancelledError) as err:
+            rejected = getattr(err, 'status', None)
+            rejected = isinstance(err, (AuthenticationError, ValueError)) or (
+                isinstance(rejected, int) and 400 <= rejected < 500 and rejected != 408)
+            self._record_portal_name_result('Übertragung abgelehnt' if rejected else 'Übertragung unklar',
+                                           accepted=False if rejected else None)
+            raise
+        self._record_portal_name_result('Bestätigung ausstehend', accepted=True)
+        try:
+            after = await self._async_get(f'/internal/v1/ev-charger/{serial}',
+                                         step='wallbox rename read-back')
+            if (not isinstance(after, dict) or after.get('sn') != serial
+                    or after.get('model') != before['model'] or after.get('nickName') != name
+                    or (after.get('sysSn') is not None and after['sysSn'] != self._system_serial)):
+                raise PortalNameUnconfirmed(step='portal name read-back')
+        except (AuthenticationError, PortalConnectionError, ValueError, asyncio.CancelledError):
+            self._record_portal_name_result('Angenommen, noch nicht bestätigt', accepted=True)
+            raise
+        self._record_portal_name_result('Im Portal bestätigt', accepted=True, verified=True)
+        return name
 
     async def async_validate_login(self) -> None:
         """Validate access to the configured AlphaESS system."""
@@ -493,35 +575,47 @@ class AlphaESSPortalApi:
         # days with more than ten sessions.
         items: list[dict[str, Any]] = []
         page_num = 1
-        while page_num <= 20:
-            report = await self._async_get(
-                "/internal/v1/ev-charger/report",
-                params={
-                    "pageNum": page_num,
-                    "pageSize": 10,
-                    "startTime": "",
-                    "endTime": "",
-                    "sysSn": self._system_serial,
-                    "chargingPileSn": wallbox_serial,
-                },
-                step="charge report",
-            )
-            raw_items = report.get("list") if isinstance(report, dict) else None
-            page_items = (
-                [item for item in raw_items if isinstance(item, dict)]
-                if isinstance(raw_items, list)
-                else []
-            )
-            items.extend(page_items)
-            if len(page_items) < 10:
-                break
-            if any(
-                not isinstance(item.get("beginDate"), str)
-                or not item["beginDate"].startswith(today)
-                for item in page_items
-            ):
-                break
-            page_num += 1
+        valid_shape = True
+        self._report_fetch_state = "pending"
+        self._report_last_attempt_monotonic = time.monotonic()
+        try:
+            while page_num <= 20:
+                report = await self._async_get(
+                    "/internal/v1/ev-charger/report",
+                    params={
+                        "pageNum": page_num,
+                        "pageSize": 10,
+                        "startTime": "",
+                        "endTime": "",
+                        "sysSn": self._system_serial,
+                        "chargingPileSn": wallbox_serial,
+                    },
+                    step="charge report",
+                )
+                raw_items = report.get("list") if isinstance(report, dict) else None
+                page_items = (
+                    [item for item in raw_items if isinstance(item, dict)]
+                    if isinstance(raw_items, list)
+                    else []
+                )
+                valid_shape = valid_shape and isinstance(raw_items, list) and len(page_items) == len(raw_items)
+                items.extend(page_items)
+                if len(page_items) < 10:
+                    break
+                if any(
+                    not isinstance(item.get("beginDate"), str)
+                    or not item["beginDate"].startswith(today)
+                    for item in page_items
+                ):
+                    break
+                page_num += 1
+        except (PortalConnectionError, AuthenticationError, asyncio.CancelledError) as err:
+            self._report_fetch_state = "cancelled" if isinstance(err, asyncio.CancelledError) else "request_failed"
+            raise
+        self._report_fetch_state = "received" if valid_shape else "unexpected_shape"
+        self._report_cache_fetched_monotonic = time.monotonic()
+        if valid_shape:
+            self._report_last_success_monotonic = self._report_cache_fetched_monotonic
         self._report_items_cache = items
         self._report_cache = items[0] if items else {}
         self._report_cache_until = time.monotonic() + 300
@@ -553,7 +647,13 @@ class AlphaESSPortalApi:
         """Publish the outcome of a serialized charging request."""
         if control not in {"START", "STOP"}:
             raise ValueError("Nicht unterstützter Wallbox-Befehl")
+        test_epoch = getattr(self, '_automatic_test_epoch', 0)
+        if getattr(self, '_automatic_test_active', False):
+            raise ValueError('Automatischer API-Prüflauf aktiv; Ladebefehl später erneut anfordern.')
         async with self._command_lock:
+            if (getattr(self, '_automatic_test_active', False)
+                    or test_epoch != getattr(self, '_automatic_test_epoch', 0)):
+                raise ValueError('Ladebefehl durch API-Prüflauf unterbrochen; bitte erneut anfordern.')
             feedback = self.command_feedback
             feedback.begin(control)
             try:
@@ -646,7 +746,7 @@ class AlphaESSPortalApi:
         installer_control_allowed: bool | None = None,
         gun_line_self_lock_enabled: bool | None = None,
     ) -> None:
-        """Update G1T/G2T settings while retaining the complete portal document."""
+        """Update existing settings, narrowing verified single-G2T writes to the component."""
         configuration = await self._async_get(
             f"/internal/v1/ess/{self._system_serial}", step="wallbox settings"
         )
@@ -743,9 +843,42 @@ class AlphaESSPortalApi:
             if feedback := getattr(self, "settings_feedback", None):
                 feedback.unchanged(settings_targets(self._settings_request_context, wallbox))
             return
+        if generation == "g2T":
+            payload = self._g2t_settings_patch_payload(payload, wallbox, step="wallbox settings")
         await self._async_authenticated_patch(
             f"/internal/v1/ess/{self._system_serial}", payload, step="wallbox settings"
         )
+
+    def _g2t_settings_patch_payload(self, payload, wallbox, *, step):
+        """Use the captured component envelope only for its verified single-box shape.
+
+        Preserve the complete freshly read wallbox, including unknown fields and
+        optional currents. Other models, layouts and multi-box installations keep
+        the existing envelope until their partial-write behavior is verified.
+        This choice is made before sending; errors never trigger a broader retry.
+        """
+        boxes = payload.get("evCharger") if isinstance(payload, dict) else None
+        reason = "schema_not_verified"
+        if isinstance(boxes, list) and len(boxes) > 1:
+            reason = "multiple_wallboxes_not_verified"
+        elif isinstance(boxes, list) and len(boxes) == 1:
+            if (boxes[0] is not wallbox or not isinstance(wallbox, dict)
+                    or not isinstance(wallbox.get("sn"), str) or not wallbox["sn"]
+                    or wallbox["sn"] != self._wallbox_serial):
+                reason = "assignment_not_verified"
+            elif wallbox.get("model") != "SMILE-G3-EVCT11/S":
+                reason = "model_not_verified"
+            elif (not isinstance(wallbox.get("g2T"), dict)
+                    or isinstance(wallbox.get("g1T"), dict)):
+                reason = "profile_not_verified"
+            else:
+                reason = "verified_single_g2t"
+        narrow = reason == "verified_single_g2t"
+        if history := getattr(self, "history", None):
+            history.record("control", event="settings_write_scope", step=step,
+                           scope="wallbox_component" if narrow else "full_configuration",
+                           reason=reason)
+        return {"evCharger": boxes} if narrow else payload
 
     @_serialize_settings_write
     async def async_update_time_period(
@@ -819,6 +952,8 @@ class AlphaESSPortalApi:
             if feedback := getattr(self, "settings_feedback", None):
                 feedback.unchanged(settings_targets(self._settings_request_context, wallbox))
             return
+        if generation == "g2T":
+            payload = self._g2t_settings_patch_payload(payload, wallbox, step="time period settings")
         await self._async_authenticated_patch(
             f"/internal/v1/ess/{self._system_serial}", payload, step="time period settings"
         )
@@ -1045,7 +1180,32 @@ class AlphaESSPortalApi:
                                duration_ms=round((time.monotonic() - started) * 1000))
             raise WallboxCommandUnconfirmed(step=step) from err
 
-    async def _async_authenticated_patch(self, path: str, data: dict[str, Any], *, step: str) -> None:
+    async def _async_authenticated_put(self, path: str, data: dict[str, Any], *, step: str) -> None:
+        """One explicit basic-info write; log scrubbed payloads, never retry."""
+        history = getattr(self, 'history', None)
+        started = time.monotonic()
+        event = {'method': 'PUT', 'endpoint': path, 'step': step, 'request': data}
+        try:
+            await self._async_token()
+            async with self._session.put(f'{self._api_url}{path}', json=data,
+                headers={**PORTAL_HEADERS, 'Authorization': self._token},
+                timeout=aiohttp.ClientTimeout(total=20)) as response:
+                if history and history.enabled:
+                    history.record('control', **event, http_status=response.status,
+                        duration_ms=round((time.monotonic() - started) * 1000),
+                        **await self._history_response_body(response))
+                if response.status in (401, 403):
+                    raise self._reject_authentication(step, response.status)
+                if response.status not in (200, 201, 204):
+                    raise PortalConnectionError(response.status, step)
+        except (aiohttp.ClientError, asyncio.TimeoutError) as err:
+            if history:
+                history.record('control', **event, error=type(err).__name__,
+                    duration_ms=round((time.monotonic() - started) * 1000))
+            raise PortalConnectionError(step=step) from err
+
+    async def _async_authenticated_patch(self, path: str, data: dict[str, Any], *, step: str,
+                                         track_feedback: bool = True) -> None:
         history = getattr(self, "history", None)
         started = time.monotonic()
         event = {"method": "PATCH", "endpoint": path, "step": step, "request": data}
@@ -1056,7 +1216,7 @@ class AlphaESSPortalApi:
                 history.record("control", **event, error=type(err).__name__,
                                stage=err.step, http_status=err.status)
             raise
-        feedback = getattr(self, 'settings_feedback', None)
+        feedback = getattr(self, 'settings_feedback', None) if track_feedback else None
         ticket = None
         if feedback is not None:
             targets = settings_targets(getattr(self, '_settings_request_context', None),
@@ -1127,6 +1287,13 @@ class AlphaESSPortalApi:
             "diagnostic wallbox charge strategy": "/internal/v1/ev-charger/[wallbox]/charge-strategy",
             "diagnostic wallbox advanced strategy": "/internal/v1/ev-charger/[wallbox]/advanced-strategy",
             "diagnostic wallbox energy": "/internal/v1/ev-charger/[wallbox]/energy",
+            "diagnostic wallbox model catalog": "/support-hub/charging/pile/match",
+            "automatic check configuration": "/internal/v1/ess/[system]",
+            **{f"automatic check {label}": f"/internal/v1/ev-charger/[wallbox]{suffix}"
+               for label, suffix in (('details', ''), ('status', '/real-status'),
+                   ('charge_strategy', '/charge-strategy'), ('advanced_strategy', '/advanced-strategy'),
+                   ('energy_day', '/energy'), ('energy_month', '/energy'), ('energy_year', '/energy'), ('energy_years', '/energy'),
+                   ('energy_hour_experimental', '/energy'), ('power', '/power'))},
         }
         capture_response = not supplemental or step in {
             "site daily energy", "site energy seven days", *diagnostic_paths,
@@ -1136,10 +1303,15 @@ class AlphaESSPortalApi:
         elif capture_response:
             # Keep the operational payload; never expose the private site URL.
             event["endpoint"] = diagnostic_paths.get(step, "/internal/v1/sites/[site]/energy")
-            if step.startswith("diagnostic wallbox ") and path.startswith("/internal/v1/ev-charger/"):
+            if step == "diagnostic wallbox model catalog" and isinstance(params, dict):
+                event["wallbox_serial"] = params.get("chargingPileSn")
+                event["system_serial"] = params.get("sysSn")
+            if step.startswith(("diagnostic wallbox ", "automatic check ")) and path.startswith("/internal/v1/ev-charger/"):
                 # The history filter pseudonymizes this field. Keep the relation
                 # even if an energy response itself does not contain a serial.
                 event["wallbox_serial"] = path.split("/")[4]
+            if step.startswith("automatic check "):
+                event["system_serial"] = self._system_serial
         try:
             await self._async_token()
         except (AuthenticationError, PortalConnectionError) as err:

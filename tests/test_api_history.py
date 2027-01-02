@@ -35,6 +35,19 @@ class ApiHistoryTests(unittest.IsolatedAsyncioTestCase):
     def history(self, enabled=True):
         return History(self.hass, "test-entry", enabled, ("PRIVATE-SERIAL",), "PRIVATE-PASSWORD")
 
+    async def test_explicit_name_write_scrubs_request_and_echoed_error_text(self):
+        history = self.history()
+        history.add_private_context({'nickName': 'PRIVATE-PORTAL-NAME'})
+        history.record('control', method='PUT', endpoint='/internal/v1/device/PRIVATE-SERIAL/basic-info',
+            request={'nickName':'PRIVATE-PORTAL-NAME','platform':'chargingPile'},
+            response={'message':'Name PRIVATE-PORTAL-NAME already exists'}, http_status=409)
+        with await history.async_export({}, {}) as output, ZipFile(output) as archive:
+            raw = b'\n'.join(archive.read(name) for name in archive.namelist())
+            self.assertNotIn(b'PRIVATE-PORTAL-NAME', raw)
+            self.assertNotIn(b'PRIVATE-SERIAL', raw)
+            self.assertIn(b'chargingPile', raw)
+            self.assertIn(b'PUT', raw)
+
     async def test_complete_operational_data_expires_and_survives_restart(self):
         recorded = self.history()
         recorded.record("api", response={"expired": True})
