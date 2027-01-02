@@ -231,6 +231,46 @@ Fehler. Es entstehen keine zusätzlichen API-Abfragen und keine neuen
 Energiequellen. Die neuen Metadaten enthalten keine Berichtszeiten,
 Energiemengen, Namen oder Gerätekennungen.
 
+## Modellkatalog gezielt prüfen
+
+Die neue Diagnoseaktion **Modellkompatibilität diagnostisch prüfen** steht auf
+der Wallbox-Geräteseite bereit. Bei aktiver Diagnoseaufzeichnung führt ein Druck
+genau einen GET auf den in APK 7.4.14 belegten Modellkatalog aus, mit den bereits
+zugeordneten Wallbox-/Wechselrichterkennungen. Es ist keine neue Installation
+und keine Eingabe weiterer Seriennummern erforderlich. Keine Timer-Abfrage:
+höchstens ein ausdrücklicher Versuch je Zuordnung und Stunde im laufenden
+Integrationsabschnitt. Während einer laufenden optionalen Diagnose oder einer
+HTTP-429-Pause wartet die Aktion. Eine abgelehnte optionale Quelle wird nicht
+als falsches Kontopasswort gewertet; es gibt keinen automatischen zweiten Versuch.
+
+Nach dem Druck und der Rückmeldung die erweiterte ZIP herunterladen. Unter
+`model_catalog_checks` in `portal-beobachtungen.json` stehen Ergebnis, rohe
+bereinigte Antwort und Schemaprüfung. Das API-Ereignis heißt
+`diagnostic wallbox model catalog`. Eine leere oder mehrdeutige Liste beweist
+weder einen Defekt noch eine sichere Gerätefreigabe. `version` ist eine
+Katalog-/Variantenangabe, keine nachgewiesene aktuelle Wallbox-Firmwareversion.
+Die Aktion installiert, entbindet oder verschiebt kein Gerät und ändert weder
+Modellerkennung noch Stromgrenzen oder Steuerfreigaben. Der erste reale
+Lesevergleich mit der Bridge-Sitzung steht noch aus.
+
+## Datierte Portalenergie
+
+Die bereits vorhandene Quelle `energy_seven_days` ergänzt eine Prüfung unter
+`validation`: genau sieben passende Kalenderdaten, eindeutige Datumszuordnung,
+endliche nichtnegative Zahlen und passende `summary.evCharger`-Summe. Fehlend,
+`null`, ungültig und gemeldete Null bleiben unterscheidbar. Rohe Antworten werden
+nicht verändert. `response_request_params` gehört zur tatsächlich gespeicherten
+Antwort; `request_params` kann nach einem gescheiterten neueren Abruf abweichen.
+Die Kalendergrenzen und die Datumsbasis sind vermerkt. Alte Antworten bekommen
+durch einen fehlgeschlagenen Abruf kein neues Empfangsdatum.
+
+Der optionale G2T-Sensor **Portalenergie 7 Tage** verwendet nur einen frischen,
+vollständigen Zeitraum und den gemeldeten Summenwert; keine Ersatzenergie und
+keine nachträgliche Befüllung von HA-Statistiken. Nach deaktivierter Aufzeichnung,
+Entladen, Zuordnungs- oder Datumswechsel ist eine passende neue Antwort nötig.
+Die bisher beobachteten vorübergehenden Datumslücken um Mitternacht und negativen
+Herstellerwerte werden damit nicht als erfolgreiche Nullmessung verdeckt.
+
 ## Datenschutz und Weitergabe
 
 Die Diagnose wird **bereinigt und anonymisiert bzw. pseudonymisiert**: Bekannte Zugangsdaten und Tokens werden maskiert; bekannte persönliche Standort-, Installateur-, Netzwerk- und Installationsangaben entfernt oder entsprechend gefiltert. Das gilt beim Export auch für ältere gespeicherte Aufzeichnungen.

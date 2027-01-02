@@ -1274,6 +1274,7 @@ class AlphaESSPortalApi:
             "diagnostic wallbox charge strategy": "/internal/v1/ev-charger/[wallbox]/charge-strategy",
             "diagnostic wallbox advanced strategy": "/internal/v1/ev-charger/[wallbox]/advanced-strategy",
             "diagnostic wallbox energy": "/internal/v1/ev-charger/[wallbox]/energy",
+            "diagnostic wallbox model catalog": "/support-hub/charging/pile/match",
         }
         capture_response = not supplemental or step in {
             "site daily energy", "site energy seven days", *diagnostic_paths,
@@ -1283,6 +1284,9 @@ class AlphaESSPortalApi:
         elif capture_response:
             # Keep the operational payload; never expose the private site URL.
             event["endpoint"] = diagnostic_paths.get(step, "/internal/v1/sites/[site]/energy")
+            if step == "diagnostic wallbox model catalog" and isinstance(params, dict):
+                event["wallbox_serial"] = params.get("chargingPileSn")
+                event["system_serial"] = params.get("sysSn")
             if step.startswith("diagnostic wallbox ") and path.startswith("/internal/v1/ev-charger/"):
                 # The history filter pseudonymizes this field. Keep the relation
                 # even if an energy response itself does not contain a serial.

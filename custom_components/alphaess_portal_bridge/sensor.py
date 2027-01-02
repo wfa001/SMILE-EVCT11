@@ -93,6 +93,7 @@ async def async_setup_entry(
         ]
         if (getattr(coordinator, "entity_profile", None) or coordinator.api.wallbox_generation(coordinator.data)) == "g2T":
             sensors.extend((
+                AlphaESSPortalPeriodEnergySensor(coordinator, entry),
                 AlphaESSWallboxSessionEnergySensor(coordinator, entry),
                 AlphaESSWallboxLastChargeSensor(coordinator, entry),
             ))
@@ -316,6 +317,48 @@ class AlphaESSInverterDiagnosisSensor(AlphaESSWallboxEntity, SensorEntity):
                 'Meldungen der letzten Portalabfrage': context['current'],
                 'Zuletzt beobachtete Meldungen': context['recent'],
                 'Hinweis': context['note']}
+
+
+class AlphaESSPortalPeriodEnergySensor(AlphaESSWallboxEntity, SensorEntity):
+    """Optional portal total for today and six preceding calendar dates."""
+
+    _attr_name = 'Portalenergie 7 Tage'
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_entity_registry_enabled_default = False
+    _attr_device_class = SensorDeviceClass.ENERGY
+    _attr_native_unit_of_measurement = UnitOfEnergy.KILO_WATT_HOUR
+    # A rolling period can decrease when an old day leaves it. No meter statistics.
+    _attr_state_class = None
+    _attr_icon = 'mdi:calendar-week'
+
+    def __init__(self, coordinator, entry):
+        super().__init__(coordinator, entry, 'portal_energy_seven_days')
+
+    @property
+    def _portal_period(self):
+        observer = getattr(self.coordinator, 'portal_observer', None)
+        if observer is None:
+            return {'quality': 'not_sampled', 'value': None, 'days': [], 'observed_at': None}
+        return observer.energy_context(self.coordinator.api._wallbox_serial,
+                                       self.coordinator.api._system_serial)
+
+    @property
+    def available(self):
+        return self._portal_period['value'] is not None
+
+    @property
+    def native_value(self):
+        return self._portal_period['value']
+
+    @property
+    def extra_state_attributes(self):
+        context = self._portal_period
+        return {'Datenqualität': context['quality'], 'Tageswerte': context['days'],
+                'Zeitraum Start': context.get('start_date'), 'Zeitraum Ende': context.get('end_date'),
+                'Letzte erfolgreiche Abfrage': context['observed_at'],
+                'Anlagenzeitzone': context.get('timezone'), 'Datumsbasis': context.get('date_basis'),
+                'Quelle': 'Portal: energy DAY / summary.evCharger',
+                'Hinweis': 'Heute und sechs vorherige Kalendertage. Kein Gesamtzähler und keine Sitzungsenergie. Benötigt aktive Diagnoseaufzeichnung; Lücken werden nicht durch Null ersetzt.'}
 
 
 class AlphaESSWallboxStatusSensor(AlphaESSWallboxEntity, SensorEntity):

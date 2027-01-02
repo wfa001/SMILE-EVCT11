@@ -188,3 +188,29 @@ weitere Start-/Stoppfreigabe produktiv aktiviert.
   Fünf-Minuten-Takt kosten. Die Mindestabstände und HTTP-429-Pausen bleiben
   verbindlich; bei einer tatsächlich gemeldeten Fehlerpause diese dokumentieren,
   statt zusätzliche Abrufe zu erzwingen. Für den Test keine Störung erzeugen.
+
+- [ ] **T22 – Optionaler Hersteller-Energiezeitraum:** Nach Installation des
+  erweiterten Teststands **Portalenergie 7 Tage** auf der G2T-Geräteseite
+  aktivieren und bei laufender Diagnoseaufzeichnung den ersten vollständigen
+  Abruf abwarten. Zeitraum, Datumsbasis und Tageswerte mit der Herstelleransicht
+  vergleichen. Fehlende, negative oder veraltete Antworten dürfen keinen
+  Messwert erzeugen. Das ist ein rollierender Zeitraum einschließlich heute,
+  kein Gesamtzähler für das Energiedashboard. Eine Ladung ist für den ersten
+  Lesevergleich nicht erforderlich; vorhandene Daten genügen. ZIP sichern.
+- [ ] **T23 – Modellkatalog, ausdrücklicher Leseversuch:** Auf der Geräteseite
+  einmal **Modellkompatibilität diagnostisch prüfen** drücken. Es wird keine
+  erneute Geräteinstallation benötigt. Nach der Rückmeldung ZIP herunterladen:
+  `model_catalog_checks` und `diagnostic wallbox model catalog` auswerten.
+  Leere Liste, Schemaabweichung und HTTP-Fehler getrennt dokumentieren; keine
+  Variantenkennung als Firmwareversion verwenden. Bei einer Abfragepause warten,
+  nicht durch wiederholtes Drücken oder neue Anmeldungen umgehen. G1T und G2T
+  getrennt prüfen; die Antwort gibt keine zusätzlichen Steuerfunktionen frei.
+- [ ] **T24 – Hersteller-Stopp im Zeitmodus (späterer Fahrzeugtest):** Nur bei
+  einer regulär laufenden, begleiteten G2T-Ladung und berücksichtigter separater
+  Automation den offiziellen App-/Portal-Stopp vergleichen. Vorherigen Zustand,
+  Annahme, reale Leistung, spätere Zeitsteuerung und gegebenenfalls reguläres
+  Ab-/Anstecken getrennt notieren. Der Hersteller warnt vor erforderlichem
+  erneutem Anstecken. Die Bridge-Tasten werden dafür nicht freigeschaltet.
+  Keine Fehler-/Leistungsmangelzustände künstlich erzeugen und keinen Neustart
+  als vermeintlichen Wakeup auslösen. T24 ist keine Voraussetzung für die
+  rein lesenden T22/T23 und kein Beleg für G1T-Verhalten.

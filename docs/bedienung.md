@@ -79,6 +79,13 @@ Bei G1T richtet sich die Bedienbarkeit nach den vom Portal gelieferten Feldern u
 
 Start/Stopp werden im G2T-Dashboard nur bei **Manuell** angeboten. Unter Zeitsteuerung oder Plug and Play entscheidet die gewählte Ladestrategie. Fehlender Fahrzeuganschluss, unpassender Status oder eine Verbindungsstörung können die Tasten ebenfalls sperren.
 
+**Stopp im AlphaESS-Zeitmodus:** Die offizielle App warnt bei diesem Vorgang,
+dass Ab- und erneutes Anstecken nötig sein kann, bevor die Zeitstrategie wieder
+startet. Ein solcher Stopp ist deshalb nicht automatisch eine kurze Pause bis zum
+nächsten Zeitfenster. Das Verhalten muss für die jeweilige Firmware geprüft werden.
+Die Bridge erweitert ihre G2T-Tasten damit nicht auf den Zeitmodus und führt
+keinen automatischen Neustart oder Wakeup aus.
+
 **`unavailable` an einem Button beweist weder „lädt“ noch „gestoppt“.** Für Automationen den Ladestatus, die Portal-Verbindung und bei einem eigenen Start-/Stopp-Aufruf dessen [Ladebefehl-Rückmeldung](#ladebefehl-rückmeldung) prüfen. Die Bridge wiederholt einen unbestätigten STOP nicht ungefragt.
 
 ## Zeitfenster
@@ -107,6 +114,18 @@ Die **OBC-Phasenwahl** bei G2T ist eine gespeicherte Sollwahl für das Onboard-L
 | **Heute geladen** | Tagesenergie. Bei G2T aus dem gemeldeten Live-Tageszähler; G1T kann die Energiebilanz einer eindeutig zugeordneten Anlage mit genau einer Wallbox verwenden. |
 | **Aktuelle Ladung** (bisher „Aktuelle / letzte Ladesitzung“) | G2T: `sessionChargingAmount`, wenn das Feld geliefert wird. Der laufende Zähler geht nach Stopp laut API auf 0. Ohne dieses Feld bleibt `lastChargingAmount` als verzögerter aktueller/letzter Sitzungswert der Rückfallweg; die Quelle steht im Attribut. |
 | **Letzte Ladung** | Letzter positiver G2T-Sitzungswert, lokal gespeichert. Verspätete Portal-Korrekturen werden übernommen; der Wert bleibt bei Tageswechsel und Neustart erhalten. |
+| **Portalenergie 7 Tage** (optional, G2T) | Gemeldete Portal-Summe für heute und sechs vorherige Kalendertage. Datierte Tageswerte stehen in den Attributen; eine unvollständige oder ungültige Reihe ergibt keinen Messwert. |
+
+**Portalenergie 7 Tage** ist zunächst deaktiviert und kann in der Entitätsliste
+des Geräts aktiviert werden. Sie nutzt die bereits vorhandenen optionalen
+Abfragen und benötigt aktive Diagnoseaufzeichnung. Die Aktualisierung erfolgt
+ungefähr alle fünf bis fünfeinhalb Minuten; es entstehen durch die Entität keine
+zusätzlichen Abfragen. Veraltete oder fehlgeschlagene Antworten werden nicht als
+aktueller Messwert angezeigt. Die Reihe folgt der Zeitzone des zugeordneten ESS,
+soweit diese eindeutig als gültige IANA-Zeitzone gelesen wurde, sonst dem HA-Datum.
+Die Datumsbasis steht im Attribut. Der rollierende Wert darf beim Tageswechsel
+fallen und ist **kein Gesamtzähler für das Energiedashboard**. Tages- und
+Sitzungszähler sowie die bestehende Verlaufansicht bleiben unverändert.
 
 G1T liefert nach den vorliegenden API-Daten keine Sitzungsenergie. Die beiden Sitzungsentitäten werden deshalb nicht angeboten. Energie wird nicht aus der Ladeleistung geschätzt. Die Tagesenergie einer Anlage wird nicht auf mehrere Wallboxen verteilt.
 

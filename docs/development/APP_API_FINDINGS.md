@@ -1,5 +1,11 @@
 # App-Befunde und nächste G1T-/G2T-Diagnose
 
+**Neuer Vergleich mit Android 7.4.14:** Die [Nachanalyse](APP_7_4_14_FINDINGS.md)
+belegt den aktuellen Modellkatalog-GET samt Parametern und Antwortmodell,
+bestätigt den unveränderten Codekatalog und ergänzt den Stopp-Hinweis im Zeitmodus.
+Die gezielte Modellprüfung ist eine ausdrückliche Diagnoseaktion; sie verändert
+keine Gerätezuordnung oder Steuerfreigabe.
+
 Untersuchungsstand: 25. Dezember 2026. Untersucht wurde die bereitgestellte
 AlphaESS-App 7.4.6 für ARM64. Die Aussagen unten stammen aus rekonstruierten
 Aufrufketten, nicht nur aus gefundenen Zeichenketten. Eine Funktion in der App

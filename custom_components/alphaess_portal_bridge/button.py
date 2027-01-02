@@ -37,6 +37,7 @@ async def async_setup_entry(
                 AlphaESSWallboxControlButton(coordinator, entry, "START"),
                 AlphaESSWallboxControlButton(coordinator, entry, "STOP"),
                 AlphaESSAdvancedDiagnosticsButton(coordinator, entry),
+                AlphaESSModelCatalogButton(coordinator, entry),
             ]
         )
 
@@ -99,6 +100,38 @@ class AlphaESSWallboxControlButton(AlphaESSWallboxEntity, ButtonEntity):
                 "Der Wallbox-Befehl wurde nicht gesendet."
             ) from err
         await self.coordinator.async_request_refresh()
+
+
+class AlphaESSModelCatalogButton(AlphaESSWallboxEntity, ButtonEntity):
+    """Explicit diagnostic lookup, separate from discovery or installation."""
+
+    _attr_name = 'Modellkompatibilität diagnostisch prüfen'
+    _attr_entity_category = EntityCategory.DIAGNOSTIC
+    _attr_icon = 'mdi:clipboard-search-outline'
+
+    def __init__(self, coordinator, entry):
+        super().__init__(coordinator, entry, 'model_catalog_check')
+
+    async def async_press(self):
+        observer = getattr(self.coordinator, 'portal_observer', None)
+        if observer is None:
+            raise HomeAssistantError('Die Hintergrunddiagnose ist noch nicht bereit.')
+        result = await observer.async_check_models(self.coordinator.api._wallbox_serial,
+                                                   self.coordinator.api._system_serial)
+        if result != 'received':
+            messages = {
+                'paused': 'Die Diagnoseaufzeichnung muss aktiv und die Portal-Anmeldung verfügbar sein.',
+                'wait_for_diagnostic_pause': 'Eine Diagnoseabfrage läuft oder das Portal hat eine Abfragepause angefordert. Bitte später erneut versuchen.',
+                'hourly_limit': 'Die Modellprüfung wurde für diese Zuordnung bereits versucht. Frühestens nach einer Stunde erneut prüfen.',
+                'invalid_binding': 'Die Wallbox-/Wechselrichterzuordnung ist nicht eindeutig prüfbar.',
+            }
+            raise HomeAssistantError(messages.get(result,
+                'Die Modellprüfung konnte nicht bestätigt werden. Einzelheiten stehen in der erweiterten Diagnose.'))
+        persistent_notification.async_create(self.hass,
+            'Die Modellkatalog-Antwort wurde für die erweiterte Diagnose gespeichert. '
+            'Sie ändert keine Zuordnung und gibt keine zusätzlichen Steuerfunktionen frei.',
+            title='AlphaESS-Modellprüfung',
+            notification_id=f'{DOMAIN}_model_catalog_{self.coordinator.api._wallbox_serial}')
 
 
 class AlphaESSAdvancedDiagnosticsButton(AlphaESSWallboxEntity, ButtonEntity):

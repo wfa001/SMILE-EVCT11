@@ -1,0 +1,112 @@
+{
+  "reviewed_on": "2027-01-02",
+  "apk": {
+    "url": "https://alphaessprodblob.blob.core.windows.net/portal-app/alphaess.apk",
+    "package": "com.alpha.app",
+    "version_name": "7.4.14",
+    "version_code": 1207,
+    "bytes": 295486717,
+    "sha256": "97d152ff7237d668c59236f92e5e136631bc2c741ec7a47726db5cd32f1b9020",
+    "last_modified_http": "2026-12-29T09:48:36Z"
+  },
+  "comparison_apk": {
+    "version_name": "7.4.6",
+    "version_code": 811,
+    "sha256": "754a75cd3c943f3dd2cc20e6cdf91ed64795f46c060b61a72244070944cd5eb4"
+  },
+  "dart_version": "3.10.0",
+  "snapshot_hash": "1ce86630892e2dca9a8543fdb8ed8e22",
+  "blutter_commit": "4a60ac648bf448c5a7596437243bcd0b9376fdf0",
+  "scope": "Static API call/model evidence; no live account requests or device commands during analysis.",
+  "methods": {
+    "getChargingPileModel": "0x22043c4",
+    "ChargingPileModel.fromJson": "0x22044c4",
+    "refreshModels": "0x2203c50",
+    "getErrorNameBy": "0x2315164",
+    "restartDialog": "0x273c918",
+    "submitEvent": "0x2713e94"
+  },
+  "aot_sources": {
+    "model_lookup": {
+      "path": "ng_package/repository/device/device_api.dart",
+      "sha256": "f763318c132f8830838dda1aa9c84033bf92dc258c235447aab073fe761a6707"
+    },
+    "model_response": {
+      "path": "ng_package/repository/device/charging_pile_model.dart",
+      "sha256": "323c57f79f32367db411cb000508d2c27439f4a8194b67a062ed8dc6a6907609"
+    },
+    "model_request_guard": {
+      "path": "ng_package/common/widgets/install_ev_charger_widget.dart",
+      "sha256": "ce094b6246eb611087f4ac5b8abeb611a8740f46dc40e584b47f84f4578879e5"
+    },
+    "error_names": {
+      "path": "utils/helpers/device_helper.dart",
+      "sha256": "6bb4c448df60a1e3390808ba0a9fec87167792de8dca776bf3131de470caaed6"
+    },
+    "ess_restart": {
+      "path": "ng_package/repository/settings/settings_api.dart",
+      "sha256": "9510081dc4cbf5939adee0e3c93bc8a351aa431ec30cb464271f474cde4a6974"
+    },
+    "error_dialog_restart": {
+      "path": "ng_package/pages/home/real_time_failure/real_time_failure_bloc.dart",
+      "sha256": "5bc51b7c78e288dc90ec0083eef1f314333cf5b0b1e71462d6e447d8e6691a60"
+    }
+  },
+  "h5_modules": [
+    {
+      "file": "index-BbPGOLvT.js",
+      "url": "https://h5-app.alphaess.com/assets/index-BbPGOLvT.js",
+      "bytes": 173969,
+      "sha256": "8bd74616af5f631b6f0a75a53ffc1467b2f0c9ad896fbaee88c87f060f861465",
+      "content_type": "text/javascript; charset=utf-8"
+    },
+    {
+      "file": "app-download-DS2ZDFQJ.js",
+      "url": "https://h5-app.alphaess.com/assets/app-download-DS2ZDFQJ.js",
+      "bytes": 3419,
+      "sha256": "90cd06bf0fbdd45efb7139d58cc8934af1402fc4d44001b300e4f6e634de7904"
+    },
+    {
+      "file": "ev-charger-BEMJ7mse.js",
+      "url": "https://h5-app.alphaess.com/assets/ev-charger-BEMJ7mse.js",
+      "bytes": 1545,
+      "sha256": "10d49c019a16193b7adae00abb47e81ed3616b02c389eae33b9314ce0b75b1f5"
+    },
+    {
+      "file": "ev-charger-settings-DhGwfE3N.js",
+      "url": "https://h5-app.alphaess.com/assets/ev-charger-settings-DhGwfE3N.js",
+      "bytes": 5639,
+      "sha256": "d9bd2fa7b0d301d3e50382e961877352af19839fa232de4e68fc0ef51e7b0cfb"
+    },
+    {
+      "file": "helpers-shLMnW5A.js",
+      "url": "https://h5-app.alphaess.com/assets/helpers-shLMnW5A.js",
+      "bytes": 2628,
+      "sha256": "2bb4a2a501eaccaffc73988249c4854e21e23ccec4de925fe19c8ca84599a221"
+    },
+    {
+      "file": "locale-de-DE-BRa097r6.js",
+      "url": "https://h5-app.alphaess.com/assets/locale-de-DE-BRa097r6.js",
+      "bytes": 292904,
+      "sha256": "9ad7373b5ece847740bb06231d474ac47e2262b38026ceb484cc90c758351747"
+    },
+    {
+      "file": "electricity-consumption-D7y3Tb9J.js",
+      "url": "https://h5-app.alphaess.com/assets/electricity-consumption-D7y3Tb9J.js",
+      "bytes": 16144,
+      "sha256": "721112f8a0e05a1fd4d2866fc4cba3c3bc2fc586ea65b29c12004650042738c5"
+    },
+    {
+      "file": "charge-discharge-DIxOMeA1.js",
+      "url": "https://h5-app.alphaess.com/assets/charge-discharge-DIxOMeA1.js",
+      "bytes": 1016,
+      "sha256": "bbaae4164a407679a808cf9a50b523f7e8850585273797b700a94e65a392daa4"
+    },
+    {
+      "file": "zoned-day-CAI3rJ6i.js",
+      "url": "https://h5-app.alphaess.com/assets/zoned-day-CAI3rJ6i.js",
+      "bytes": 1575,
+      "sha256": "8172ecf42f49ae0cbbf1140569b704c51cb7da575690a558612786c6b9707885"
+    }
+  ]
+}

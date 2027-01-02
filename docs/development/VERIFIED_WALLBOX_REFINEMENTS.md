@@ -142,6 +142,13 @@ separate Steuerung; sie wird durch dieses Update nicht geändert.
 
 ## Validierung und Grenzen
 
+Die [APK-Nachanalyse 7.4.14](APP_7_4_14_FINDINGS.md) ergänzt eine gezielte
+manuelle Modellkatalog-Diagnose und eine optionale Siebentages-Energieentität.
+Letztere nutzt vorhandene GETs, prüft datierte Vollständigkeit, Summe, Frische,
+Zuordnung und Kalendergrenzen und bleibt zunächst deaktiviert. Zuordnungen,
+Modelle, Stromgrenzen und Start-/Stoppfreigaben werden aus der Katalogantwort
+nicht verändert. Die ersten produktiven Leseversuche stehen unter T22/T23.
+
 Abgedeckt sind Namensvalidierung, Zuordnung, exakte PUT-Nutzlast, frische
 Rücklesung, Ablehnung/unklare Annahme ohne Retry, Datenschutz, Namensmetadaten,
 Dashboard-Auflösung sowie die Energie- und Diagnoseübergänge. Die Prüfungen

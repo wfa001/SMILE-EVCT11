@@ -2,6 +2,11 @@
 
 ## Unveröffentlicht
 
+- Optionaler G2T-Diagnosesensor **Portalenergie 7 Tage** mit datierten Tageswerten aus den bereits bestehenden Zusatzabfragen. Der Sensor ist zunächst deaktiviert, verwendet nur eine vollständige gültige Reihe samt passender Portal-Summe und besitzt keine Gesamtzähler-Statistik. Fehlende, negative, veraltete oder widersprüchliche Daten bleiben ohne Messwert; bestehende Tages-/Sitzungssensoren bleiben erhalten.
+- Energie-Zusatzabfragen berücksichtigen die IANA-Zeitzone einer frisch gelesenen, eindeutig zugeordneten ESS-Konfiguration. Fehlt diese, bleibt das HA-Datum der dokumentierte Rückfallweg. Kalenderdaten werden nicht als feste 24-Stunden-Intervalle behandelt.
+- Neue Diagnoseaktion **Modellkompatibilität diagnostisch prüfen**: ein ausdrücklich ausgelöster, begrenzter GET nach der in APK 7.4.14 belegten Modellkatalog-Aufrufkette. Kein automatischer Timer-Aufruf, höchstens ein Versuch pro Zuordnung und Stunde; gemeinsame HTTP-429-Pause, Abbruch beim Entladen und Datenschutz. Die Antwort steht zur Auswertung in der erweiterten ZIP, ändert aber keine Zuordnung oder Steuerfreigabe.
+- APK-Befunde für 7.4.14, unveränderte 40 Code-/Namenspaare und der Herstellerhinweis zur Wiederaufnahme nach einem Stopp im Zeitmodus dokumentiert. Zusätzliche Start-/Stoppzustände bleiben bis zum Fahrzeugtest gesperrt.
+
 - Hintergrunddiagnose: Der separate Startabruf nach etwa 15 Sekunden kann den nächsten Fünf-Minuten-Termin nicht mehr um einen ganzen Takt verzögern. Ein lokaler Prüftimer kontrolliert alle 30 Sekunden die Fälligkeit; tatsächliche Zusatzabfragen bleiben frühestens alle 300 Sekunden erlaubt. Bestehende Fehlerpausen, insbesondere bei HTTP 429, bleiben erhalten.
 
 - G2T-Einstellungs- und Zeitfenster-PATCHes senden bei einer einzelnen eindeutig zugeordneten `SMILE-G3-EVCT11/S` nur noch den vom Portal belegten Bereich `evCharger`. Das vollständige frisch gelesene Wallbox-Objekt einschließlich unbekannter Felder bleibt erhalten; Wechselrichter-, Batterie- und WLAN-Bereiche werden nicht mitgesendet. Für G1T, mehrere Wallboxen und unbekannte Layouts bleibt der bisherige Schreibumfang erhalten. Keine automatische Wiederholung mit einer größeren Nutzlast.
