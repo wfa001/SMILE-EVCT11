@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Hintergrunddiagnose: Der separate Startabruf nach etwa 15 Sekunden kann den nächsten Fünf-Minuten-Termin nicht mehr um einen ganzen Takt verzögern. Ein lokaler Prüftimer kontrolliert alle 30 Sekunden die Fälligkeit; tatsächliche Zusatzabfragen bleiben frühestens alle 300 Sekunden erlaubt. Bestehende Fehlerpausen, insbesondere bei HTTP 429, bleiben erhalten.
+
 - G2T-Einstellungs- und Zeitfenster-PATCHes senden bei einer einzelnen eindeutig zugeordneten `SMILE-G3-EVCT11/S` nur noch den vom Portal belegten Bereich `evCharger`. Das vollständige frisch gelesene Wallbox-Objekt einschließlich unbekannter Felder bleibt erhalten; Wechselrichter-, Batterie- und WLAN-Bereiche werden nicht mitgesendet. Für G1T, mehrere Wallboxen und unbekannte Layouts bleibt der bisherige Schreibumfang erhalten. Keine automatische Wiederholung mit einer größeren Nutzlast.
 - Erweiterte Diagnose protokolliert den ausgewählten G2T-Schreibumfang als `settings_write_scope`, getrennt von HTTP-Annahme und Rücklesebestätigung. Vorhandene Stromwerte in nicht kundenspezifischen Fenstern werden nicht pauschal gelöscht und fehlende Werte beim reinen Aktivieren/Deaktivieren nicht ergänzt.
 

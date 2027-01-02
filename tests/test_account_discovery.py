@@ -292,7 +292,7 @@ class SetupLifecycleTests(unittest.IsolatedAsyncioTestCase):
               'async_track_time_interval': track, '_cleanup_old_entities': Mock(),
               'async_call_later': lambda *args: lambda: None,
               **{name: value for name, value in load_pure_module('portal_observations').items()
-                 if name in {'PortalObservations', 'SAMPLE_INTERVAL_SECONDS'}},
+                 if name in {'PortalObservations', 'SAMPLE_CHECK_INTERVAL_SECONDS'}},
               'persistent_notification': SimpleNamespace(async_create=Mock(), async_dismiss=Mock()),
               '_LOGGER': logging.getLogger('test-account'), 'async_setup_dashboard': AsyncMock()}
         exec(compile(ast.fix_missing_locations(ast.Module(body=[setup], type_ignores=[])), 'account setup', 'exec'), ns)

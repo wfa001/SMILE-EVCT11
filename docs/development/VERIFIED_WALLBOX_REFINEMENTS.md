@@ -100,6 +100,33 @@ Erhalt der drei Zeitfenster mit dem älteren vollständigen Bridge-PATCH. Sie si
 kein Live-Test des neuen Schreibumfangs. Der entsprechende Test nach Installation
 des Teststands steht unter T20 im [Testplan](LIVE_CHARGE_TEST_PLAN.md).
 
+## Diagnose-Timer nach dem Start
+
+Nach einem neuen Aufzeichnungsabschnitt blieb eine optionale Diagnoseaufnahme
+im Mitschnitt mehrere Minuten alt, während Live-Status und Konfiguration
+weiterliefen. Der Timerkonflikt ist mit den Produktionsmethoden reproduziert:
+Ein erster Abruf nach etwa 15 Sekunden setzt die nächste Freigabe auf etwa
+315 Sekunden nach Setup. Der unabhängige 300-Sekunden-Timer kommt zu früh und
+überspringt den Abruf; erst sein nächster Termin kann wieder lesen. Auch kleine
+Terminabweichungen können dadurch einen ganzen Takt kosten.
+
+Die lokale Timerprüfung erfolgt deshalb alle 30 Sekunden. Die unveränderte
+Fälligkeitsprüfung erlaubt weiterhin frühestens nach 300 Sekunden einen neuen
+Batch. Der 15-Minuten-Aufschub bei HTTP 429 sowie Abschaltung, Authentifizierung,
+laufende Abfrage und Begrenzung der GETs bleiben wirksam. Tests simulieren den
+tatsächlich registrierten Timer mit Startversatz, Terminabweichungen und
+Rate-Limit-Pause. Der neue Prüftakt ist im Diagnose-Schnappschuss ausgewiesen.
+
+## Beobachtete Manuell-/Plug-and-Play-Felder
+
+Neugeladene G2T-Antworten bestätigen Manuell mit `chargeMode: 4` und 6 A sowie
+Plug and Play mit `chargeMode: 4` und 10 A. Nach der gespeicherten Rückkehr zur
+Zeitsteuerung fehlen die allgemeinen Modus-/Stromfelder wieder; die drei
+Zeitfenster bleiben vollständig erhalten. Die im ungespeicherten Formular
+weitergezeigten 10 A sind nur ein Frontend-Befund. Getrennte serverseitige
+Manuell-/Plug-Speicher sind damit nicht belegt; keine zusätzlichen Entitäten
+oder synthetischen Standardwerte werden eingeführt.
+
 ## Start und Stopp
 
 Der analysierte offizielle Client und die Bridge verwenden

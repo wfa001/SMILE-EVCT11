@@ -179,3 +179,12 @@ weitere Start-/Stoppfreigabe produktiv aktiviert.
   Die bisherige Synchronisation wurde bereits mit dem älteren vollständigen
   Bridge-PATCH praktisch bestätigt. T20 prüft gezielt die neue Nutzlast und wird
   erst nach Installation des entsprechenden Teststands durchgeführt.
+
+- [ ] **T21 – Hintergrunddiagnose nach Neuinitialisierung:** Nach Installation
+  dieses Teststands die Integration regulär neu laden oder HA neu starten und
+  mindestens sechs Minuten aufzeichnen. In der ZIP den ersten optionalen
+  Diagnoseabruf und den nächsten Durchlauf vergleichen. Im normalen Betrieb
+  ohne Fehlerpause soll der Startabruf nicht mehr einen ganzen zusätzlichen
+  Fünf-Minuten-Takt kosten. Die Mindestabstände und HTTP-429-Pausen bleiben
+  verbindlich; bei einer tatsächlich gemeldeten Fehlerpause diese dokumentieren,
+  statt zusätzliche Abrufe zu erzwingen. Für den Test keine Störung erzeugen.

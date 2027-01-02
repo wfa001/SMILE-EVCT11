@@ -1,5 +1,6 @@
 """Exercise optional diagnostic reads without account access or hardware writes."""
 import asyncio
+import ast
 import copy
 from datetime import date
 import json
@@ -18,6 +19,18 @@ from test_authentication_recovery import make_api, PortalConnectionError
 ROOT = Path(__file__).resolve().parents[1] / 'custom_components' / 'alphaess_portal_bridge'
 O = load_pure_module('portal_observations')
 Observer = O['PortalObservations']
+
+
+def registered_sampling_timer_seconds():
+    """Use the production HA timer cadence in the simulated scheduler."""
+    tree = ast.parse((ROOT / '__init__.py').read_text())
+    timer = next(node for node in ast.walk(tree) if isinstance(node, ast.Call)
+                 and isinstance(node.func, ast.Name) and node.func.id == 'async_track_time_interval'
+                 and any(isinstance(arg, ast.Attribute) and arg.attr == 'async_sample'
+                         for arg in node.args))
+    delta = timer.args[2]
+    seconds = next(kw.value for kw in delta.keywords if kw.arg == 'seconds')
+    return O[seconds.id] if isinstance(seconds, ast.Name) else seconds.value
 
 
 class ObservationTests(unittest.TestCase):
@@ -158,6 +171,56 @@ class SamplingTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(wallbox['sources']['energy_seven_days']['response']['evCharger'], [None])
         await self.observer.async_sample()
         self.assertEqual(self.api._async_get.await_count, 9)
+
+    async def test_startup_offset_does_not_skip_the_next_diagnostic_refresh(self):
+        starts = []
+        async def reply(path, **kwargs):
+            if kwargs['step'] == 'diagnostic site list':
+                starts.append(self.now)
+            return await self.reply(path, **kwargs)
+        self.api._async_get.side_effect = reply
+        self.now = 15.001  # Initial read fires separately, fifteen seconds after setup.
+        await self.observer.async_sample()
+        interval = registered_sampling_timer_seconds()
+        for nominal in range(interval, 346, interval):
+            self.now = nominal + .001
+            await self.observer.async_sample()
+        self.assertEqual(len(starts), 2)
+        self.assertGreaterEqual(starts[1] - starts[0], O['SAMPLE_INTERVAL_SECONDS'])
+        self.assertLessEqual(starts[1] - starts[0], 330.01)
+
+    async def test_timer_jitter_does_not_double_interval_or_increase_request_rate(self):
+        starts = []
+        async def reply(path, **kwargs):
+            if kwargs['step'] == 'diagnostic site list':
+                starts.append(self.now)
+            return await self.reply(path, **kwargs)
+        self.api._async_get.side_effect = reply
+        self.now = 15.004
+        await self.observer.async_sample()
+        interval = registered_sampling_timer_seconds()
+        for index, nominal in enumerate(range(interval, 1801, interval)):
+            self.now = nominal + (.001 if index % 2 else .004)
+            await self.observer.async_sample()
+        gaps = [b - a for a, b in zip(starts, starts[1:])]
+        self.assertGreaterEqual(len(gaps), 4)
+        self.assertTrue(all(O['SAMPLE_INTERVAL_SECONDS'] - 1e-6 <= gap <= 330.01 for gap in gaps), gaps)
+
+    async def test_frequent_timer_checks_still_respect_rate_limit_cooldown(self):
+        starts = []
+        async def limited(path, **kwargs):
+            starts.append(self.now)
+            raise PortalConnectionError(429)
+        self.api._async_get.side_effect = limited
+        self.now = 15.001
+        await self.observer.async_sample()
+        interval = registered_sampling_timer_seconds()
+        for nominal in range(interval, 946, interval):
+            self.now = nominal + .001
+            await self.observer.async_sample()
+        self.assertEqual(len(starts), 2)
+        self.assertGreaterEqual(starts[1] - starts[0], 900)
+        self.assertLessEqual(starts[1] - starts[0], 930.01)
 
     async def test_unavailable_direct_read_retains_raw_fields_and_other_sources_still_succeed(self):
         await self.observer.async_sample()

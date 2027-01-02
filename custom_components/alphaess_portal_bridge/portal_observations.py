@@ -11,6 +11,9 @@ from .device_fault_codes import describe_site_fault, device_code_candidate, SITE
 from .research_diagnostics import research_observation
 
 SAMPLE_INTERVAL_SECONDS = 300
+# Check eligibility more often than we read. The separate 15-second startup
+# read must not make a fixed 300-second tick miss its deadline and wait 600s.
+SAMPLE_CHECK_INTERVAL_SECONDS = 30
 _MAX_SITES = 4
 _MAX_DETAILS = 3
 _MAX_FAULT_HISTORY = 32
@@ -185,6 +188,7 @@ class PortalObservations:
 
     def snapshot(self):
         return copy.deepcopy({"revision": 5, "sampling_interval_seconds": SAMPLE_INTERVAL_SECONDS,
+                              "sampling_check_interval_seconds": SAMPLE_CHECK_INTERVAL_SECONDS,
                               "optional_reads": self._sample, "wallboxes": self._wallboxes,
                               "pending_test_observations": self._research,
                               "legacy_app_sources": "not_probed_session_not_verified",

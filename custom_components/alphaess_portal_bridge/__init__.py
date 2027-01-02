@@ -42,7 +42,7 @@ from .const import (
 )
 from .coordinator import AlphaESSWallboxCoordinator
 from .diagnostics_archive import DiagnosticsArchiveView, DiagnosticsDownloadView
-from .portal_observations import PortalObservations, SAMPLE_INTERVAL_SECONDS
+from .portal_observations import PortalObservations, SAMPLE_CHECK_INTERVAL_SECONDS
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -261,7 +261,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
         entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, lambda _event: observer.stop()))
         entry.async_on_unload(async_call_later(hass, 15, observer.async_sample))
         entry.async_on_unload(async_track_time_interval(
-            hass, observer.async_sample, timedelta(seconds=SAMPLE_INTERVAL_SECONDS)))
+            hass, observer.async_sample, timedelta(seconds=SAMPLE_CHECK_INTERVAL_SECONDS)))
         return True
     except Exception as err:
         for co in boxes.values():

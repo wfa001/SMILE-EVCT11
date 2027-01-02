@@ -47,6 +47,7 @@ Neue automatisch erkannte Geräte verwenden die volle Wallbox-Seriennummer als i
 | Rücklesen nach HA-Befehl | Zusätzliche Rücklesung; bei ausstehendem Ladebefehl ungefähr drei Sekunden nach Abschluss der vorherigen Rücklesung. |
 | Ladeberichte / G1T-Tagesenergie | Gecacht; im Normalbetrieb höchstens ungefähr alle fünf Minuten neu. |
 | Konto-Geräteerkennung | Ungefähr alle fünf Minuten. |
+| Zusätzliche Fehler-/Gerätediagnose | Erster Abruf ungefähr nach 15 Sekunden; danach mindestens 300 Sekunden Abstand. Lokale Fälligkeitsprüfung alle 30 Sekunden, bestehende Fehlerpausen bleiben erhalten. |
 
 Das sind Abfragetakte und keine Zusage gleich häufiger neuer Cloud-Messwerte. AlphaESS kann Werte seltener aktualisieren. Änderungen aus der App lösen keine unmittelbare HA-Befehlsrücklesung aus, sondern werden durch normales Polling erkannt.
 
@@ -69,6 +70,16 @@ Die folgenden G2T-Zuordnungen werden als Zahlenwerte übertragen. Eine geändert
 | `gunLineSelfLockEnable` | Kabel-Selbstverriegelung an der Wallbox; keine bestätigte Fahrzeugverriegelung |
 
 G1T erhält keine aus solchen Feldern erfundene Software-Phasenumschaltung. Einstellungen und Dashboard folgen bestätigten Feldern, nicht allein einem Modellnamen. Fehlende, boolesche, ungültige oder unbekannte Werte werden nicht zu brauchbaren Stellwerten umgedeutet.
+
+Beim G2T-Vergleich wurden Manuell mit kundenspezifisch 6 A und Plug and Play mit
+kundenspezifisch 10 A jeweils nach dem Speichern neu geladen. Die ESS-Antworten
+lieferten dafür das aktuelle Paar `chargeMode`/`chargeCurrent`. Nach Rückkehr zur
+Zeitsteuerung fehlten diese allgemeinen Felder wieder; `timePeriods` mit den
+einzelnen Modus-/Stromwerten blieb erhalten. Fehlende allgemeine Felder bedeuten
+keinen gemeldeten Nullstrom. Ein ungespeicherter Wechsel im Formular zeigte den
+zuvor angezeigten Wert weiter an; das belegt keine zwei getrennten serverseitigen
+Speicher. Zusätzliche Manuell-/Plug-and-Play-Stromentitäten werden daraus nicht
+abgeleitet.
 
 Das Webportal kann `chargeCurrent` in nicht kundenspezifischen Zeitfenstern beim
 Speichern weglassen. Die Bridge löscht solche vorhandenen Werte nicht pauschal:

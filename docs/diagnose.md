@@ -80,13 +80,22 @@ Der Link gilt etwa **fünf Minuten**. Er ist selbst eine temporäre Freigabe: ni
 Ab 0.6.1.3 enthält der Export die Wallboxen des jeweiligen Konto-Eintrags. Gerätekennungen werden pseudonymisiert, damit Antworten trotzdem dem gleichen Gerät zugeordnet werden können. [Technische Details](technik.md#diagnosedaten).
 
 Die zusätzliche Portalbeobachtung startet bei eingeschalteter Verlaufsaufzeichnung
-nach ungefähr 15 Sekunden und läuft anschließend alle fünf Minuten. Sie liest
+nach ungefähr 15 Sekunden und läuft anschließend ungefähr alle fünf bis fünfeinhalb
+Minuten. Ein lokaler Timer prüft die Fälligkeit alle 30 Sekunden; echte Abfragen
+bleiben mindestens 300 Sekunden auseinander. So verschiebt der erste Startabruf
+den nächsten Durchlauf nicht versehentlich um einen ganzen Fünf-Minuten-Takt. Sie liest
 Geräteinventar und – bei eindeutig passender Anlage – Fehlerlisten sowie begrenzte
 Fehlerdetails für Wallbox und Wechselrichter. Die Abfragen verwenden dieselbe
 Portal-Sitzung und sind vom Ladestatusabruf getrennt. Bei nicht unterstützten
 Zusatzquellen wird das Ergebnis in der Diagnose vermerkt; eine fehlgeschlagene
 Fehlerabfrage bedeutet keine Entwarnung. Der ZIP-Download exportiert diese
 Beobachtungen aus dem Hintergrund, ohne Fehlerquellen erneut abzufragen.
+
+`sampling_interval_seconds` in `portal-beobachtungen.json` bezeichnet den
+Mindestabstand echter Zusatzabfragen, `sampling_check_interval_seconds` den
+lokalen Prüftimer. Längere Pausen bei Fehlern und Verzögerungen durch einen
+ausgelasteten HA-Prozess bleiben möglich. Der Prüftimer selbst sendet keine
+Portal-Anfrage, solange die bestehende Fälligkeitsprüfung sie nicht erlaubt.
 
 ### Wechselrichter-Diagnose
 
